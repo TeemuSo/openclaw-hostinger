@@ -50,6 +50,29 @@
         <a id="models" target="_blank" rel="noopener noreferrer" hidden>Manage models in OpenClaw ↗</a>
       </div>
     </section>
+    <section id="telegram" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l7 3 3 7 8-17ZM10 13 21 3"/></svg>
+      <div>
+        <h2>Telegram</h2>
+        <p id="tgStatus" role="status">Checking Telegram…</p>
+        <button id="tgOpen" class="primary" hidden>Connect Telegram</button>
+        <div id="tgSetup" hidden>
+          <p>In <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">BotFather ↗</a>, send <strong>/newbot</strong> and choose a name and username. Use a new bot dedicated to this server.</p>
+          <label for="tgToken">Bot token from BotFather</label>
+          <input type="password" id="tgToken" maxlength="120" autocomplete="off" spellcheck="false" autocapitalize="off">
+          <button id="tgStart" class="primary">Verify bot</button>
+        </div>
+        <div id="tgPair" hidden>
+          <p>Open this private link and press <strong>Start</strong> in Telegram. Return here to finish. Keep the link private. It expires in 10 minutes.</p>
+          <a id="tgLink" class="primary" target="_blank" rel="noopener noreferrer"></a>
+          <p>Saving restarts chat briefly. Only the Telegram account that used this link can send direct messages. Groups stay off.</p>
+          <button id="tgFinish">Finish Telegram setup</button>
+        </div>
+        <button id="tgCancel" hidden>Cancel</button>
+        <a id="tgChat" target="_blank" rel="noopener noreferrer" hidden></a>
+        <p id="tgError" role="alert"></p>
+      </div>
+    </section>
     <section id="legacyAI">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q13 11 21 12Q13 13 12 21Q11 13 3 12Q11 11 12 3ZM19 2v5m-2.5-2.5h5"/></svg>
       <div>

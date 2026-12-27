@@ -8,7 +8,7 @@ import adapter
 
 class Owner(server.Handler):
     def api(self):
-        if self.command != "POST" or self.path != "/api/account":
+        if self.command != "POST" or self.path not in ("/api/account", "/api/telegram"):
             return super().api()
         size = self.headers.get_all("Content-Length", [])
         if (self.headers.get_content_type() != "application/json" or "Transfer-Encoding" in self.headers
@@ -16,12 +16,13 @@ class Owner(server.Handler):
             return self.send(400, {"error": "Invalid sign-in request."})
         try:
             body = json.loads(self.rfile.read(int(size[0])))
-            args = [body[k] for k in ("provider", "action", "key", "code")]
+            fields = ("action", "key", "token") if self.path == "/api/telegram" else ("provider", "action", "key", "code")
+            args = [body[k] for k in fields]
             if not all(isinstance(x, str) for x in args):
                 raise ValueError()
         except (ValueError, TypeError, KeyError):
             return self.send(400, {"error": "Invalid sign-in request."})
-        response = adapter.probe(["account", *args])
+        response = adapter.probe([self.path.split("/")[-1], *args])
         if not isinstance(response, dict):
             return self.send(503, {"error": "Sign-in unavailable. Try again."})
         return self.send(200, response)

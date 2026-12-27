@@ -442,3 +442,70 @@ document.onvisibilitychange = () => {
 };
 window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
 refresh();
+
+if (connections) {
+  $('#telegram').hidden = false;
+  let key = crypto.randomUUID().replaceAll('-', '');
+  let editing = false;
+  const status = $('#tgStatus');
+  const error = $('#tgError');
+  function resetTelegram() {
+    $('#tgPair').hidden = $('#tgSetup').hidden = $('#tgCancel').hidden = true;
+    $('#tgLink').removeAttribute('href');
+    $('#tgToken').value = '';
+    editing = false;
+  }
+  async function telegram(action, token = '') {
+    error.textContent = '';
+    const buttons = [...document.querySelectorAll('#telegram button')];
+    buttons.forEach(b => b.disabled = true);
+    try {
+      const info = await request('telegram', {action, key, token});
+      if (['verify','configured'].includes(info.phase) && !/^[A-Za-z0-9_]{5,32}$/.test(info.bot)) throw Error();
+      if (info.phase === 'verify' && /^[A-Za-z0-9_-]{32}$/.test(info.nonce)) {
+        $('#tgSetup').hidden = true;
+        $('#tgPair').hidden = false;
+        status.textContent = 'Bot verified. Link your Telegram account.';
+        $('#tgLink').href = 'https://t.me/' + info.bot + '?start=' + info.nonce;
+        $('#tgLink').textContent = 'Open @' + info.bot + ' ↗';
+      } else if (info.phase === 'configured') {
+        resetTelegram();
+        $('#tgOpen').hidden = true;
+        status.textContent = 'Private messages configured. Send a message to test your bot.';
+        $('#tgChat').hidden = false;
+        $('#tgChat').href = 'https://t.me/' + info.bot;
+        $('#tgChat').textContent = 'Message @' + info.bot + ' ↗';
+        if (action === 'finish') setTimeout(check, 12000);
+      } else if (info.phase === 'existing') {
+        resetTelegram();
+        status.textContent = 'Telegram is already configured. Manage it in OpenClaw.';
+        $('#tgOpen').hidden = true;
+      } else if (['expired','idle'].includes(info.phase)) {
+        resetTelegram();
+        $('#tgOpen').hidden = false;
+        status.textContent = info.phase === 'expired' ? 'Link expired. Start again.' : 'Chat with OpenClaw in a private Telegram conversation.';
+      } else if (info.phase === 'waiting') error.textContent = 'No message yet. Open the link and press Start, then try again.';
+      else if (info.phase === 'webhook') error.textContent = 'This bot has a webhook. Create a new bot to keep the existing one running.';
+      else if (info.phase === 'invalid') error.textContent = 'Check your token and paste it again from BotFather.';
+      else throw Error();
+    } catch {
+      if (action === 'status') status.textContent = 'Could not check Telegram.';
+      error.textContent = 'Telegram setup unavailable. Reload the page to retry.';
+    } finally { buttons.forEach(b => b.disabled = false); }
+  }
+  $('#tgOpen').onclick = () => {
+    editing = true;
+    $('#tgOpen').hidden = true;
+    $('#tgSetup').hidden = $('#tgCancel').hidden = false;
+    $('#tgToken').focus();
+  };
+  $('#tgStart').onclick = () => {
+    const token = $('#tgToken').value.trim();
+    $('#tgToken').value = '';
+    telegram('start', token);
+  };
+  $('#tgFinish').onclick = () => telegram('finish');
+  $('#tgCancel').onclick = () => telegram($('#tgPair').hidden ? 'status' : 'cancel');
+  $('#refresh').addEventListener('click', () => { if (!editing) telegram('status'); });
+  telegram('status');
+}

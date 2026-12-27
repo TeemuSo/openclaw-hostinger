@@ -118,7 +118,7 @@ body[data-connections] main { width: min(100% - 36px, 720px); margin-block: clam
 #accountFlow p, #accountNote { color: var(--green); }
 #accountFlow .primary { margin-top: 12px; }
 #claudeEntry label { display: block; font-weight: 600; margin: 18px 0 6px; }
-#claudeCode { width: 100%; padding: 10px; font: inherit; border-radius: 8px; border: 1px solid #8fac9e; }
+#tgToken, #claudeCode { width: 100%; padding: 10px; font: inherit; border-radius: 8px; border: 1px solid #8fac9e; }
 #models { font-size: 14px; }
 @media (max-width: 500px) {
   body[data-connections] section:not([hidden]) { display: block; }
@@ -126,3 +126,9 @@ body[data-connections] main { width: min(100% - 36px, 720px); margin-block: clam
   .accountRow button { max-width: 52%; justify-content: center; font-size: 14px; }
   #accountFlow { padding: 14px; }
 }
+
+#tgSetup label { display:block; margin:16px 0 6px; font-weight:600; }
+#telegram button, #tgLink { margin-top:12px; }
+#tgError { color:#9c351c; }
+#tgPair, #tgSetup { padding:16px; background:var(--mint); border-radius:14px; overflow-wrap:anywhere; }
+#tgPair a, #tgChat { white-space:normal; max-width:100%; overflow-wrap:anywhere; }
