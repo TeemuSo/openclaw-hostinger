@@ -5,7 +5,12 @@ from pathlib import Path
 import socketserver
 import subprocess
 import urllib.request
+import threading
 import broker
+from accounts import Accounts
+
+accounts = Accounts()
+operations = threading.Lock()
 
 
 execute_cli = broker.execute
@@ -26,7 +31,13 @@ broker.execute = execute
 class Request(socketserver.StreamRequestHandler):
     def handle(self):
         try:
-            response = broker.handle(self.rfile)
+            self.request.settimeout(100)
+            if self.rfile.peek(16).startswith(b'["account",'):
+                line = self.rfile.readline(1025)
+                response = accounts.request(json.loads(line)) if len(line) <= 1024 else None
+            else:
+                with operations:
+                    response = broker.handle(self.rfile)
         except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
             response = None
         self.wfile.write(json.dumps(response).encode()+b"\n")
@@ -34,6 +45,6 @@ class Request(socketserver.StreamRequestHandler):
 
 path = Path("/broker/operations.sock")
 path.unlink(missing_ok=True)
-with socketserver.UnixStreamServer(str(path), Request) as server:
+with socketserver.ThreadingUnixStreamServer(str(path), Request) as server:
     path.chmod(0o666)
     server.serve_forever()

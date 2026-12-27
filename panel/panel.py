@@ -1,9 +1,34 @@
-import os
+"""Hostinger owner API. Reuse the panel's proxy, origin and request-header checks."""
+import json
 from pathlib import Path
 import socket
 import server
+import adapter
+
+
+class Owner(server.Handler):
+    def api(self):
+        if self.command != "POST" or self.path != "/api/account":
+            return super().api()
+        size = self.headers.get_all("Content-Length", [])
+        if (self.headers.get_content_type() != "application/json" or "Transfer-Encoding" in self.headers
+                or len(size) != 1 or not size[0].isdigit() or len(size[0]) > 4 or int(size[0]) > 900):
+            return self.send(400, {"error": "Invalid sign-in request."})
+        try:
+            body = json.loads(self.rfile.read(int(size[0])))
+            args = [body[k] for k in ("provider", "action", "key", "code")]
+            if not all(isinstance(x, str) for x in args):
+                raise ValueError()
+        except (ValueError, TypeError, KeyError):
+            return self.send(400, {"error": "Invalid sign-in request."})
+        response = adapter.probe(["account", *args])
+        if not isinstance(response, dict):
+            return self.send(503, {"error": "Sign-in unavailable. Try again."})
+        return self.send(200, response)
+
 
 server.HOST = Path("/settings/host").read_text()
+server.Handler = Owner
 path = Path("/panel/http.sock")
 path.unlink(missing_ok=True)
 with socket.socket(socket.AF_UNIX) as listener:

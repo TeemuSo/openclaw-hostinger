@@ -59,6 +59,23 @@ class JIT(socketserver.StreamRequestHandler):
             print("Runner enrollment failed. Check GitHub App installation and permissions.", flush=True)
 
 
+class ActionsHandler(app.Handler):
+    def route(self):
+        if self.command != "GET" or self.path != "/actions/status":
+            return super().route()
+        if self.headers.get("Host") != Path("/settings/host").read_text().strip():
+            return self.page("Invalid host", 403)
+        config = json.loads(app.CONFIG.read_text()) if app.CONFIG.exists() else {}
+        body = json.dumps({"enabled": bool(config.get("enabled")), "repo": config.get("repo"),
+                           "installed": bool(config.get("installation"))}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 def publish():
     while True:
         try:
@@ -74,7 +91,7 @@ if __name__ == "__main__":
     for path in [app.SOCKET, Path("/jit/enroll")]:
         path.unlink(missing_ok=True)
     with socketserver.UnixStreamServer("/jit/enroll", JIT) as jit, \
-         socketserver.UnixStreamServer(str(app.SOCKET), app.Handler) as server:
+         socketserver.UnixStreamServer(str(app.SOCKET), ActionsHandler) as server:
         app.SOCKET.chmod(0o666)
         threading.Thread(target=jit.serve_forever, daemon=True).start()
         threading.Thread(target=publish, daemon=True).start()

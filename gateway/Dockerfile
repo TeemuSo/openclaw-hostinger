@@ -13,6 +13,7 @@ LABEL ai.openclaw.overlay.claude.version="2.1.352"
 USER root
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates python3 git && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 gateway /opt/gateway
+COPY --chmod=644 vuoro/accounts.py /opt/vuoro/accounts.py
 COPY --chmod=644 vuoro/bridge.py /opt/vuoro/bridge.py
 COPY --chmod=644 vuoro/broker.py /opt/vuoro/broker.py
 COPY --chmod=644 vuoro/readiness.cjs /opt/vuoro/readiness.cjs

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
-<body>
+<body data-connections="enabled">
   <p id="denied" hidden>Access denied. Reload the page to sign in.</p>
   <header>
     <div class="brand">
@@ -20,12 +20,37 @@
     <a id="open" class="primary" target="_blank" rel="noopener noreferrer" hidden>Open OpenClaw <span aria-hidden="true">↗</span></a>
   </header>
   <main>
-    <h1>Your workspace</h1><p><a href="/actions/">Set up GitHub Actions →</a></p>
+    <h1>Connections</h1>
     <div class="status">
       <p id="gateway" role="status">Checking OpenClaw…</p>
       <button id="refresh" disabled>Refresh</button>
     </div>
-    <section>
+    <section id="accounts" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q13 11 21 12Q13 13 12 21Q11 13 3 12Q13 13 12 3ZM19 2v5m-2.5-2.5h5"/></svg>
+      <div>
+        <h2>AI subscriptions</h2>
+        <p>Use your existing plan. No API key needed.</p>
+        <div class="accountRow"><div><strong>Claude Code</strong><small id="claudeStatus">Checking account…</small></div>
+          <button class="primary" id="claudeStart" disabled>Connect Claude</button></div>
+        <div class="accountRow"><div><strong>OpenAI Codex</strong><small id="codexStatus">Checking account…</small></div>
+          <button class="primary" id="codexStart" disabled>Connect ChatGPT</button></div>
+        <div id="accountFlow" hidden>
+          <h3 id="flowTitle"></h3>
+          <p id="flowMessage" role="status"></p>
+          <div class="codeRow" id="codexDevice" hidden><code id="codexCode"></code><button id="copyCodex">Copy code</button></div>
+          <a class="primary" id="providerLink" hidden target="_blank" rel="noopener noreferrer"></a>
+          <div id="claudeEntry" hidden>
+            <label for="claudeCode">One-time code from Claude</label>
+            <input id="claudeCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="641">
+            <button class="primary" id="submitClaude">Finish connecting</button>
+          </div>
+          <button id="flowCancel">Cancel</button>
+        </div>
+        <p id="accountNote" role="status"></p>
+        <a id="models" target="_blank" rel="noopener noreferrer" hidden>Manage models in OpenClaw ↗</a>
+      </div>
+    </section>
+    <section id="legacyAI">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q13 11 21 12Q13 13 12 21Q11 13 3 12Q11 11 12 3ZM19 2v5m-2.5-2.5h5"/></svg>
       <div>
         <h2>AI providers</h2>
@@ -37,7 +62,7 @@
     <section>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12v-4M9 7v5l2-1.6 2 1.6V7"/></svg>
       <div>
-        <h2>GitHub</h2>
+        <h2>GitHub repositories</h2>
         <p id="identity" role="status">Checking sign-in…</p>
         <p id="consent" hidden>GitHub CLI requests repository read and write access, organization membership and gists. Review permissions on GitHub.</p>
         <button id="login" class="primary" hidden>Sign in with GitHub</button>
@@ -62,6 +87,13 @@
         <p id="workspace">Checking workspace…</p>
         <ul id="repos" aria-label="Connected repositories"></ul>
         <p id="result" role="status"></p>
+      </div>
+    </section>
+    <section id="automation" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM10 8l6 4-6 4z"/></svg>
+      <div><h2>GitHub Actions</h2>
+        <p id="actionsStatus" role="status">Run builds for one trusted private repository. GitHub asks for separate approval to register a runner and add the workflow.</p>
+        <a href="/actions/">Set up GitHub Actions →</a>
       </div>
     </section>
   </main>

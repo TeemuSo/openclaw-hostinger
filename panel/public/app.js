@@ -26,6 +26,7 @@ async function request(path, body) {
     search.value = result.textContent = $('#identity').textContent = '';
     $('#repos').replaceChildren();
     $('#options').replaceChildren();
+    clearFlow();
     $('header').hidden = $('main').hidden = true;
     $('#denied').hidden = false;
     throw new Error();
@@ -95,9 +96,11 @@ async function check() {
     const ready = [state.codex, state.provider].includes('ready');
     $('#hint').hidden = ready || !online;
     $('#connect').textContent = ready ? 'Manage AI in OpenClaw ↗' : 'Connect AI in OpenClaw ↗';
+    renderAccounts(target, valid);
     workspace();
   } catch {
     state = null;
+    renderAccounts(null, false);
     $('#gateway').classList.remove('online');
     $('#gateway').textContent = 'Could not check OpenClaw. Refresh to retry.';
     $('#provider').textContent = 'Sign-in status unknown.';
@@ -264,7 +267,165 @@ async function connect(name, operation) {
   }
 }
 
-function refresh() { github(); check(); syncJobs(); }
+const connections = document.body.dataset.connections === 'enabled';
+let flow = null;
+let flowTimer;
+let retryLink = false;
+let tick = 0;
+const isClaude = () => flow?.provider === 'claude';
+const actionButton = provider => $('#' + provider + 'Start');
+if (connections) {
+  $('#legacyAI').hidden = true;
+  $('#accounts').hidden = $('#automation').hidden = false;
+}
+
+function renderAccounts(target, valid) {
+  if (!connections) return;
+  for (const name of ['claude', 'codex']) {
+    const status = name === 'claude' ? state?.provider : state?.codex;
+    const connected = status === 'ready';
+    const label = $('#' + name + 'Status');
+    label.textContent = connected ? 'Signed in' : status === 'login-required' ? 'Not connected' : 'Could not check account';
+    label.classList.toggle('connected', connected);
+    const btn = actionButton(name);
+    btn.disabled = !!flow || state?.gateway !== 'ready';
+    btn.classList.toggle('primary', !connected);
+    btn.textContent = name === 'claude'
+      ? retryLink || connected ? 'Link to OpenClaw' : 'Connect Claude'
+      : connected ? 'Check account' : 'Connect ChatGPT';
+  }
+  if (valid) $('#models').href = target.href;
+  $('#models').hidden = !valid;
+}
+
+function clearFlow() {
+  clearTimeout(flowTimer);
+  ++tick;
+  flow = null;
+  $('#accountFlow').hidden = $('#providerLink').hidden = $('#codexDevice').hidden = $('#claudeEntry').hidden = true;
+  $('#providerLink').removeAttribute('href');
+  $('#claudeCode').value = $('#codexCode').textContent = '';
+  $('#copyCodex').textContent = 'Copy code';
+  $('#flowMessage').textContent = '';
+  renderAccounts(null, false);
+  $('#models').hidden = !$('#models').hasAttribute('href');
+}
+
+function finishFlow(message) {
+  clearFlow();
+  $('#accountNote').textContent = message;
+}
+
+async function advance(action, code = '') {
+  if (!flow) return;
+  const current = ++tick;
+  const claude = isClaude();
+  clearTimeout(flowTimer);
+  const link = $('#providerLink');
+  if (action !== 'poll') {
+    $('#claudeEntry').hidden = $('#codexDevice').hidden = link.hidden = true;
+    link.removeAttribute('href');
+    $('#flowMessage').textContent = action === 'submit' ? 'Verifying your code…'
+      : action === 'cancel' ? 'Cancelling…' : 'Preparing secure sign-in…';
+  }
+  try {
+    const info = await request('account', { ...flow, action, code });
+    if (current !== tick) return;
+    const message = $('#flowMessage');
+    if (info.phase === 'complete') {
+      if (claude) retryLink = false;
+      finishFlow(claude ? 'Claude Code is linked. Choose a Claude model in a new OpenClaw chat.'
+        : 'ChatGPT is linked. Choose a Codex model in a new OpenClaw chat.');
+      check();
+      return;
+    }
+    if (info.phase === 'unlinked') {
+      retryLink = true;
+      finishFlow('OpenClaw could not verify Claude. Retry the link, or refresh to check the sign-in.');
+      check();
+      return;
+    }
+    if (info.phase === 'cancelled') return finishFlow('Sign-in cancelled.');
+    if (info.phase === 'busy') return finishFlow('Another sign-in is open. Finish it there or wait up to 10 minutes.');
+    if (info.phase === 'expired') return finishFlow('Sign-in expired. Start again for a fresh link.');
+    if (info.phase === 'invalid') {
+      message.textContent = 'Paste the complete code, including the # and everything after it.';
+      $('#claudeEntry').hidden = false;
+      return;
+    }
+    if (info.phase === 'authorize') {
+      if (claude) {
+        if (!/^https:\/\/claude\.ai\/oauth\/authorize\?[A-Za-z0-9_~.%=&+\/-]{16,4096}$/.test(info.url)) throw Error();
+        message.textContent = 'Sign in with your Claude subscription, approve Claude Code, then paste the one-time code here. This links Claude models to the CLI on this server.';
+        link.textContent = 'Continue to Claude ↗';
+        $('#claudeEntry').hidden = false;
+      } else {
+        if (info.url !== 'https://auth.openai.com/codex/device' || !/^(?:[A-Z0-9]{4,5}-[A-Z0-9]{4,5}|[0-9]{9})$/.test(info.code)) throw Error();
+        message.textContent = 'Enter this code on OpenAI and approve this server. Return here when done. Never share this code.';
+        $('#codexCode').textContent = info.code;
+        $('#codexDevice').hidden = false;
+        link.textContent = 'Continue to OpenAI ↗';
+      }
+      link.href = info.url;
+      link.hidden = false;
+    } else if (info.phase === 'linking' || info.phase === 'verifying') {
+      message.textContent = info.phase === 'linking' ? 'Linking Claude Code to OpenClaw…' : 'Verifying your code…';
+      link.hidden = $('#claudeEntry').hidden = $('#codexDevice').hidden = true;
+      link.removeAttribute('href');
+      $('#claudeCode').value = '';
+    } else if (info.phase !== 'starting') {
+      return finishFlow('Sign-in did not finish. Start again with a fresh code.');
+    }
+    flowTimer = setTimeout(() => advance('poll'), 2000);
+  } catch {
+    if (current === tick) finishFlow('Could not reach sign-in. Refresh and try again.');
+  }
+}
+
+function begin(provider) {
+  if (flow) return;
+  if (provider === 'codex' && state?.codex === 'ready') return check();
+  const linkOnly = provider === 'claude' && (retryLink || state?.provider === 'ready');
+  flow = { provider, key: crypto.randomUUID().replaceAll('-', '') };
+  $('#accountNote').textContent = '';
+  $('#flowTitle').textContent = provider === 'claude' ? 'Claude Code subscription' : 'ChatGPT subscription';
+  $('#accountFlow').hidden = false;
+  for (const p of ['claude','codex']) actionButton(p).disabled = true;
+  advance(linkOnly ? 'link' : 'start');
+}
+$('#claudeStart').onclick = () => begin('claude');
+$('#codexStart').onclick = () => begin('codex');
+$('#flowCancel').onclick = () => advance('cancel');
+$('#submitClaude').onclick = () => {
+  const code = $('#claudeCode').value.trim();
+  $('#claudeCode').value = '';
+  if (!/^[A-Za-z0-9._~-]{6,320}#[A-Za-z0-9._~-]{6,320}$/.test(code)) {
+    $('#flowMessage').textContent = 'Paste the full one-time code including #. Never enter a password or API key.';
+    return;
+  }
+  advance('submit', code);
+};
+$('#claudeCode').onkeydown = event => { if (event.key === 'Enter') $('#submitClaude').click(); };
+$('#copyCodex').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#codexCode').textContent); $('#copyCodex').textContent = 'Copied'; }
+  catch { $('#copyCodex').textContent = 'Select the code to copy'; }
+};
+
+async function checkActions() {
+  if (!connections) return;
+  const label = $('#actionsStatus');
+  const link = $('#automation a');
+  try {
+    const response = await fetch('/actions/status', {mode:'same-origin', cache:'no-store', redirect:'error'});
+    if (!response.ok) throw Error();
+    const {enabled, repo, installed} = await response.json();
+    label.textContent = enabled ? 'Workflow enabled for ' + repo + '.'
+      : installed ? 'GitHub App installed. Approve the workflow to enable builds.'
+      : 'Connect one trusted private repository. GitHub asks for separate approval to register a runner and add the workflow.';
+    link.textContent = enabled ? 'View builds →' : installed ? 'Finish setup →' : 'Set up GitHub Actions →';
+  } catch { label.textContent = 'Could not check the runner. Open setup to review it.'; }
+}
+function refresh() { github(); check(); checkActions(); syncJobs(); }
 $('#refresh').onclick = refresh;
 document.onvisibilitychange = () => {
   if (document.hidden) { clearTimeout(poll); clearCode(); }

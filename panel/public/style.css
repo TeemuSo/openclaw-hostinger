@@ -105,3 +105,24 @@ li button[aria-busy=true]::before {
 @media (prefers-reduced-motion: reduce) {
   li button[aria-busy=true]::before { animation: none; }
 }
+
+body[data-connections] main { width: min(100% - 36px, 720px); margin-block: clamp(24px, 5vh, 60px); }
+.accountRow { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 15px 0; }
+.accountRow + .accountRow { border-top: 1px solid var(--line); }
+.accountRow strong { font-size: 17px; letter-spacing: -.025em; }
+.accountRow small { margin-top: 2px; font-size: 14px; }
+.connected { color: var(--green); font-weight: 600; }
+.connected::before { content: '✓ '; }
+#accountFlow { padding: 18px; background: var(--mint); border-radius: 14px; }
+#accountFlow h3 { font-size: 18px; margin: 0; }
+#accountFlow p, #accountNote { color: var(--green); }
+#accountFlow .primary { margin-top: 12px; }
+#claudeEntry label { display: block; font-weight: 600; margin: 18px 0 6px; }
+#claudeCode { width: 100%; padding: 10px; font: inherit; border-radius: 8px; border: 1px solid #8fac9e; }
+#models { font-size: 14px; }
+@media (max-width: 500px) {
+  body[data-connections] section:not([hidden]) { display: block; }
+  body[data-connections] section > svg { display: none; }
+  .accountRow button { max-width: 52%; justify-content: center; font-size: 14px; }
+  #accountFlow { padding: 14px; }
+}
