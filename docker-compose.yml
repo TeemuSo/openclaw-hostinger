@@ -8,9 +8,33 @@ x-locked: &locked
     driver: json-file
     options: {max-size: "5m", max-file: "2"}
 services:
+  runtime:
+    image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+    platform: linux/amd64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RUNTIME_REVISION: "d58a8f0f9b180e4c56fab57063c42814d0f91ff1"
+      RUNTIME_SHA256: "2501b440ed485b6e461dfb48e004ede6ca3159289829aa5a1f5f4081306f51ba"
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        curl -fsSL --retry 4 https://raw.githubusercontent.com/TeemuSo/openclaw-hostinger/8a2e4f529f06696bc7567e5ff19d7d6c16321746/install-runtime -o /tmp/install
+        echo "be784f7915177696bf535ec1b375883cd3485b9f6589411a88c1a19cd970f6be  /tmp/install" | sha256sum -c -
+        exec bash /tmp/install
+    volumes:
+      - code-setup:/payload/setup
+      - code-gateway:/payload/gateway
+      - code-panel:/payload/panel
+      - code-actions:/payload/actions
+      - code-egress:/payload/egress
+      - code-worker:/payload/worker
   setup:
-    build:
-      context: "https://github.com/TeemuSo/openclaw-hostinger.git#d58a8f0f9b180e4c56fab57063c42814d0f91ff1:setup"
+    image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+    platform: linux/amd64
+    command: ["python3","-B","/opt/init.py"]
+    depends_on:
+      runtime: {condition: service_completed_successfully}
     environment:
       TRAEFIK_HOST: ${TRAEFIK_HOST:?Set the VPS hostname in Docker Manager}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?Set a new owner password in Docker Manager}
@@ -18,6 +42,7 @@ services:
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
     security_opt: ["no-new-privileges:true"]
     volumes:
+      - code-setup:/opt:ro
       - settings:/settings
       - edge:/edge
       - state:/state
@@ -27,9 +52,14 @@ services:
       - panel:/panel
   gateway:
     <<: *locked
+    image: ghcr.io/openclaw/openclaw@sha256:b7b3b1d31b11ac556fc10304c24690829fbb125223cac919fbd43a13bf421a65
     platform: linux/amd64
-    build:
-      context: "https://github.com/TeemuSo/openclaw-hostinger.git#d58a8f0f9b180e4c56fab57063c42814d0f91ff1:gateway"
+    entrypoint: ["tini","-s","--","/overlay/gateway"]
+    command: []
+    environment:
+      PATH: "/overlay:/home/node/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      CLAUDE_CONFIG_DIR: /home/node/.claude
+      DISABLE_AUTOUPDATER: "1"
     depends_on:
       setup: {condition: service_completed_successfully}
     networks:
@@ -39,36 +69,42 @@ services:
     pids_limit: 384
     stop_grace_period: 90s
     volumes:
+      - code-gateway:/overlay:ro
       - state:/home/node/.openclaw
       - claude:/home/node/.claude
       - broker:/broker
   panel:
     <<: *locked
-    build:
-      context: "https://github.com/TeemuSo/openclaw-hostinger.git#d58a8f0f9b180e4c56fab57063c42814d0f91ff1:panel"
+    image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+    platform: linux/amd64
+    command: ["python3","-B","/opt/panel.py"]
     depends_on:
       setup: {condition: service_completed_successfully}
     networks: [operator]
     mem_limit: 512m
     user: "1000:1000"
-    environment: {HOME: /operator}
+    environment: {HOME: /operator, PATH: "/opt:/usr/local/bin:/usr/bin:/bin"}
     read_only: true
     tmpfs: ["/tmp:size=224m,mode=1777,nosuid,nodev,noexec"]
     volumes:
+      - code-panel:/opt:ro
       - operator:/operator
       - settings:/settings:ro
       - panel:/panel
       - broker:/broker:ro
   actions:
     <<: *locked
-    build:
-      context: "https://github.com/TeemuSo/openclaw-hostinger.git#d58a8f0f9b180e4c56fab57063c42814d0f91ff1:actions"
+    image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+    platform: linux/amd64
+    working_dir: /app
+    command: ["python3","-B","/opt/controller.py"]
     depends_on:
       setup: {condition: service_completed_successfully}
     networks: [actions]
     mem_limit: 256m
     read_only: true
     volumes:
+      - code-actions:/opt:ro
       - settings:/settings:ro
       - app:/app
       - actions:/run/vuoro-app
@@ -99,16 +135,21 @@ services:
       - site:/var/lib/vuoro-site:ro
   egress:
     <<: *locked
-    build:
-      context: "https://github.com/TeemuSo/openclaw-hostinger.git#d58a8f0f9b180e4c56fab57063c42814d0f91ff1:egress"
+    image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+    platform: linux/amd64
+    command: ["python3","-B","/opt/egress.py"]
+    depends_on:
+      runtime: {condition: service_completed_successfully}
     read_only: true
     networks: [outbound]
     mem_limit: 128m
-    volumes: [out:/out]
+    volumes: [code-egress:/opt:ro, out:/out]
   worker:
     <<: *locked
-    build:
-      context: "https://github.com/TeemuSo/openclaw-hostinger.git#d58a8f0f9b180e4c56fab57063c42814d0f91ff1:worker"
+    image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+    platform: linux/amd64
+    entrypoint: ["/opt/worker"]
+    command: []
     depends_on: [actions, egress]
     network_mode: none
     cap_add: [SETUID, SETGID, KILL]
@@ -118,11 +159,12 @@ services:
     cpus: 1
     pids_limit: 256
     environment:
+      PATH: "/opt:/usr/local/bin:/usr/bin:/bin"
       https_proxy: http://127.0.0.1:3128
       HTTPS_PROXY: http://127.0.0.1:3128
       http_proxy: http://127.0.0.1:3128
       HTTP_PROXY: http://127.0.0.1:3128
-    volumes: [jit:/jit:ro, out:/out:ro]
+    volumes: [code-worker:/opt:ro, jit:/jit:ro, out:/out:ro]
     tmpfs:
       - /home/node:exec,nosuid,nodev,size=2300m,uid=1000,gid=1000,mode=0700
       - /tmp:exec,nosuid,nodev,size=256m,mode=1777
@@ -147,3 +189,9 @@ volumes:
   site: {}
   jit: {}
   out: {}
+  code-setup: {}
+  code-gateway: {}
+  code-panel: {}
+  code-actions: {}
+  code-egress: {}
+  code-worker: {}
