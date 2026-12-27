@@ -1,0 +1,33 @@
+#!/bin/bash
+# Hostinger pulls images without building them. Populate only code volumes here.
+set -euo pipefail
+umask 022
+cd /tmp
+fetch() {
+  curl -fsSL --retry 4 --connect-timeout 15 --max-time 180 --proto '=https' --proto-redir '=https' "$1" -o "$2"
+  echo "$3  $2" | sha256sum -c -
+}
+fetch "https://codeload.github.com/TeemuSo/openclaw-hostinger/tar.gz/$RUNTIME_REVISION" runtime.tar.gz "$RUNTIME_SHA256"
+tar -xzf runtime.tar.gz --strip-components=1 --no-same-owner
+for service in setup panel actions gateway egress worker; do
+  cp -R "$service/." "/payload/$service/"
+done
+chmod 755 /payload/worker/{worker,listen} /payload/gateway/{prepare.sh,gateway}
+sed -i 's@/opt/vuoro/@/overlay/vuoro/@' /payload/gateway/gateway
+cat >requirements.txt <<'PINS'
+bcrypt==5.1.0 --hash=sha256:af2ca94022c194383f2ce348b865b263d9da264e410333126cb3967698f2b638
+cffi==2.1.1 --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
+cryptography==51.0.1 --hash=sha256:17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54
+pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+pyjwt==2.15.1 --hash=sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193
+PINS
+python3 -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-cache-dir --target /tmp/deps -r requirements.txt
+cp -R deps/. /payload/actions/
+cp -R deps/bcrypt /payload/setup/
+fetch https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz gh.tgz 09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+tar -xzf gh.tgz --strip-components=2 -C /payload/panel gh_2.108.0_linux_amd64/bin/gh
+fetch https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64 /payload/worker/jq b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f
+chmod 755 /payload/worker/jq /payload/panel/gh
+if ! echo "8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa  /payload/gateway/claude" | sha256sum --check --status 2>/dev/null; then
+  /payload/gateway/prepare.sh
+fi
