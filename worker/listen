@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /home/node
+IFS= read -r config
+[[ -n $config ]]
+# Get a clean, current binary in the disposable workspace. Verify before use.
+curl -fsSL --proto '=https' --retry 3 https://api.github.com/repos/actions/runner/releases/latest > release.json
+tag=$(jq -er '.tag_name' release.json)
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+asset="actions-runner-linux-x64-${tag#v}.tar.gz"
+digest=$(jq -er --arg asset "$asset" '.assets[]|select(.name==$asset)|.digest' release.json)
+[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
+  "https://github.com/actions/runner/releases/download/$tag/$asset" -o runner.tgz
+echo "${digest#sha256:}  runner.tgz" | sha256sum -c -
+tar xzf runner.tgz
+rm runner.tgz
+exec ./bin/Runner.Listener run --jitconfig "$config"

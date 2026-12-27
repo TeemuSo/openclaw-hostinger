@@ -1,0 +1,39 @@
+"""Run the existing allowlisted operations alongside the gateway as node."""
+import json
+import os
+from pathlib import Path
+import socketserver
+import subprocess
+import urllib.request
+import broker
+
+
+execute_cli = broker.execute
+
+
+def execute(args, data=b""):
+    # Avoid launching a second OpenClaw process for each readiness request.
+    if args == broker.READ + ["health"]:
+        with urllib.request.urlopen("http://127.0.0.1:18789/readyz", timeout=5) as response:
+            status = json.load(response)
+            return {"ok": status.get("ready"), "coreReady": status.get("coreReady")}
+    return execute_cli(args, data)
+
+
+broker.execute = execute
+
+
+class Request(socketserver.StreamRequestHandler):
+    def handle(self):
+        try:
+            response = broker.handle(self.rfile)
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+            response = None
+        self.wfile.write(json.dumps(response).encode()+b"\n")
+
+
+path = Path("/broker/operations.sock")
+path.unlink(missing_ok=True)
+with socketserver.UnixStreamServer(str(path), Request) as server:
+    path.chmod(0o666)
+    server.serve_forever()

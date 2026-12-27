@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+# The controller socket is owned by UID 0, mode 0600 on a read-only volume.
+# Only this supervisor can acquire a job. All job processes run as UID 1000.
+setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs python3 -B /opt/relay.py &
+while :; do
+  config=$(python3 - <<'PY'
+import socket
+try:
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(150)
+        client.connect("/jit/enroll")
+        print(client.makefile("r").readline(262144).strip())
+except OSError:
+    pass
+PY
+)
+  [[ -z $config ]] || break
+  sleep 45
+done
+printf '%s\n' "$config" | timeout -k 15 2400 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs \
+    env HOME=/home/node USER=node /opt/listen
+# Exiting PID 1 terminates leftover processes and unmounts both tmpfs filesystems.

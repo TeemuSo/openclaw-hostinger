@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vuoro · OpenClaw setup</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <p id="denied" hidden>Access denied. Reload the page to sign in.</p>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="10" fill="#114D40"/>
+        <path d="M5 9h6l6 14h-6z" fill="#fff"/>
+        <path d="M14 23l6-14h7l-6 14z" fill="#B2ED99"/>
+      </svg>Vuoro
+    </div>
+    <a id="open" class="primary" target="_blank" rel="noopener noreferrer" hidden>Open OpenClaw <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <h1>Your workspace</h1><p><a href="/actions/">Set up GitHub Actions →</a></p>
+    <div class="status">
+      <p id="gateway" role="status">Checking OpenClaw…</p>
+      <button id="refresh" disabled>Refresh</button>
+    </div>
+    <section>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3Q13 11 21 12Q13 13 12 21Q11 13 3 12Q11 11 12 3ZM19 2v5m-2.5-2.5h5"/></svg>
+      <div>
+        <h2>AI providers</h2>
+        <p id="provider">Checking sign-in…</p>
+        <p id="hint" hidden>In OpenClaw, go to Settings → Models → Add account.</p>
+        <a id="connect" target="_blank" rel="noopener noreferrer" hidden></a>
+      </div>
+    </section>
+    <section>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12v-4M9 7v5l2-1.6 2 1.6V7"/></svg>
+      <div>
+        <h2>GitHub</h2>
+        <p id="identity" role="status">Checking sign-in…</p>
+        <p id="consent" hidden>GitHub CLI requests repository read and write access, organization membership and gists. Review permissions on GitHub.</p>
+        <button id="login" class="primary" hidden>Sign in with GitHub</button>
+        <div id="device" hidden>
+          <div class="codeRow"><code id="code"></code><button id="copy">Copy code</button></div>
+          <a class="primary" href="https://github.com/login/device" rel="noopener noreferrer" target="_blank">Continue to GitHub ↗</a>
+          <p>Enter this code on GitHub, then return here. Never share it.</p>
+        </div>
+        <button id="cancel" hidden>Cancel sign-in</button>
+        <button id="logout" hidden>Disconnect GitHub</button>
+        <p id="authError" role="alert"></p>
+        <details id="picker" hidden>
+          <summary>Connect a repository</summary>
+          <p>Choose a trusted repository. OpenClaw agents can read and edit its files.</p>
+          <input type="search" id="search" aria-label="Find a repository" placeholder="Search owner or repository" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100">
+          <div class="repoViewport" tabindex="0" role="region" aria-label="Repository results">
+            <ul id="options" aria-label="Available repositories"></ul>
+            <p id="listStatus" role="status"></p>
+            <button id="more" hidden>Show more</button>
+          </div>
+        </details>
+        <p id="workspace">Checking workspace…</p>
+        <ul id="repos" aria-label="Connected repositories"></ul>
+        <p id="result" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

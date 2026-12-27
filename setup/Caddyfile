@@ -1,0 +1,53 @@
+(owner) {
+    basic_auth {
+        owner HASH_VALUE
+    }
+    header {
+        Cache-Control "private, no-store"
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        X-Content-Type-Options nosniff
+    }
+}
+http://PANEL_HOST {
+    handle /ready {
+        header Access-Control-Allow-Origin "*"
+        respond "ready" 200
+    }
+    handle {
+    import owner
+    handle /actions/* {
+        reverse_proxy unix//run/vuoro-app/http.sock {
+            header_up -Authorization
+            header_up -Cookie
+        }
+    }
+    handle {
+        reverse_proxy unix//panel/http.sock {
+            header_up -Authorization
+            header_up -Cookie
+            header_up X-Vuoro-User owner
+            header_up X-Forwarded-Proto https
+        }
+    }
+    }
+}
+http://chat.PANEL_HOST {
+    import owner
+    reverse_proxy gateway:18789 {
+        header_up -Authorization
+        header_up -Cookie
+        header_up X-Vuoro-User owner
+        header_up X-Forwarded-Proto https
+    }
+}
+http://site.PANEL_HOST {
+    import owner
+    header Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"
+    root * /var/lib/vuoro-site
+    @home path / /index.html
+    handle @home {
+        file_server
+    }
+    respond 404
+}
