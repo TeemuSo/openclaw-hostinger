@@ -314,6 +314,15 @@ function clearFlow() {
 function finishFlow(message) {
   clearFlow();
   $('#accountNote').textContent = message;
+  if (connections) {
+    let attempts = 12;
+    const recheck = async () => {
+      if (flow) return;
+      await check();
+      if (state?.gateway !== 'ready' && --attempts) setTimeout(recheck, 5000);
+    };
+    setTimeout(recheck, 5000);
+  }
 }
 
 async function advance(action, code = '') {
@@ -326,7 +335,7 @@ async function advance(action, code = '') {
     $('#claudeEntry').hidden = $('#codexDevice').hidden = link.hidden = true;
     link.removeAttribute('href');
     $('#flowMessage').textContent = action === 'submit' ? 'Verifying your code…'
-      : action === 'cancel' ? 'Cancelling…' : 'Preparing secure sign-in…';
+      : action === 'cancel' ? 'Cancelling…' : claude ? 'Preparing secure sign-in…' : 'Pausing chat and preparing OpenAI sign-in…';
   }
   try {
     const info = await request('account', { ...flow, action, code });
@@ -369,7 +378,7 @@ async function advance(action, code = '') {
       link.href = info.url;
       link.hidden = false;
     } else if (info.phase === 'linking' || info.phase === 'verifying') {
-      message.textContent = info.phase === 'linking' ? 'Linking Claude Code to OpenClaw…' : 'Verifying your code…';
+      message.textContent = info.phase === 'linking' ? 'Chat paused. Linking Claude Code to OpenClaw…' : 'Verifying your code…';
       link.hidden = $('#claudeEntry').hidden = $('#codexDevice').hidden = true;
       link.removeAttribute('href');
       $('#claudeCode').value = '';

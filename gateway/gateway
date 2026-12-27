@@ -1,15 +1,4 @@
 #!/bin/bash
 set -eu
 mkdir -p -m 0700 /home/node/.openclaw/workspace
-python3 -B /opt/vuoro/bridge.py &
-broker=$!
-node openclaw.mjs gateway --bind lan --port 18789 &
-gateway=$!
-shutdown() {
-  trap - TERM INT EXIT
-  kill "$gateway" "$broker" 2>/dev/null || true
-  wait "$gateway" || true
-  wait "$broker" || true
-}
-trap shutdown TERM INT EXIT
-wait -n "$broker" "$gateway"
+exec python3 -B /opt/vuoro/bridge.py

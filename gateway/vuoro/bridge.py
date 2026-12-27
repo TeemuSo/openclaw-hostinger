@@ -6,11 +6,57 @@ import socketserver
 import subprocess
 import urllib.request
 import threading
+import signal
+from contextlib import contextmanager
 import broker
 from accounts import Accounts
 
-accounts = Accounts()
 operations = threading.Lock()
+lifecycle = threading.Lock()
+closing = threading.Event()
+
+
+def launch():
+    return subprocess.Popen(["node", "openclaw.mjs", "gateway", "--bind", "lan", "--port", "18789"])
+
+
+def shutdown():
+    gateway.terminate()
+    gateway.wait(timeout=75)
+
+
+@contextmanager
+def offline():
+    # Trusted-proxy mode has no shared CLI token. Release the state lock
+    # before official account writes, including on an explicit retry.
+    global gateway
+    with lifecycle:
+        if closing.is_set():
+            raise ValueError()
+        shutdown()
+        try:
+            yield
+        finally:
+            if not closing.is_set():
+                gateway = launch()
+
+
+accounts = Accounts(offline)
+gateway = launch()
+
+
+def terminate(*_):
+    closing.set()
+    with accounts.lock:
+        accounts.key = None
+        accounts.stop()
+    if gateway.poll() is None:
+        shutdown()
+    raise SystemExit()
+
+
+signal.signal(signal.SIGTERM, terminate)
+signal.signal(signal.SIGINT, terminate)
 
 
 execute_cli = broker.execute
@@ -47,4 +93,13 @@ path = Path("/broker/operations.sock")
 path.unlink(missing_ok=True)
 with socketserver.ThreadingUnixStreamServer(str(path), Request) as server:
     path.chmod(0o666)
-    server.serve_forever()
+    server.timeout = 0.5
+    server.daemon_threads = True
+    while True:
+        server.handle_request()
+        if lifecycle.acquire(blocking=False):
+            try:
+                if gateway.poll() is not None:
+                    raise SystemExit(1)
+            finally:
+                lifecycle.release()

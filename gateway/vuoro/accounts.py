@@ -1,4 +1,5 @@
 """Bounded owner-initiated logins. Only the official CLIs handle tokens."""
+from contextlib import nullcontext
 import os
 import pty
 import re
@@ -33,7 +34,8 @@ def challenge(provider, output):
 
 
 class Accounts:
-    def __init__(self):
+    def __init__(self, offline=nullcontext):
+        self.offline = offline
         self.lock = threading.RLock()
         self.state = {"phase": "idle"}
         self.key = None
@@ -85,14 +87,19 @@ class Accounts:
         phase = "failed"
         try:
             if action == "start":
-                self.command(key, CLAUDE if provider == "claude" else CODEX, provider, 600)
+                if provider == "claude":
+                    self.command(key, CLAUDE, provider, 600)
+                else:
+                    with self.offline():
+                        self.command(key, CODEX, provider, 600)
             if provider == "claude":
                 with self.lock:
                     if self.key != key:
                         return
                     self.state = {"phase": "linking"}
                 phase = "unlinked"
-                self.command(key, REGISTER, None, 120)
+                with self.offline():
+                    self.command(key, REGISTER, None, 120)
             phase = "complete"
         except TimeoutError:
             phase = "expired"
