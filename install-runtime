@@ -25,7 +25,7 @@ python3 -m pip install --disable-pip-version-check --only-binary=:all: --require
 cp -R deps/. /payload/actions/
 cp -R deps/bcrypt /payload/setup/
 fetch https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz gh.tgz 09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
-tar -xzf gh.tgz --strip-components=2 -C /payload/panel gh_2.108.0_linux_amd64/bin/gh
+tar -xzf gh.tgz --no-same-owner --strip-components=2 -C /payload/panel gh_2.108.0_linux_amd64/bin/gh
 fetch https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64 /payload/worker/jq b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f
 chmod 755 /payload/worker/jq /payload/panel/gh
 if ! echo "8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa  /payload/gateway/claude" | sha256sum --check --status 2>/dev/null; then
