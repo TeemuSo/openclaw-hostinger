@@ -1,5 +1,5 @@
 # OpenClaw with Claude Code, operator panel and a disposable Node worker.
-# Set OWNER_PASSWORD in Docker Manager before deployment. Use a fresh x64 VPS.
+# Set TRAEFIK_HOST and OWNER_PASSWORD in Docker Manager before deployment. Use a fresh x64 VPS.
 x-locked: &locked
   restart: unless-stopped
   cap_drop: [ALL]
@@ -14,9 +14,10 @@ services:
       dockerfile_inline: |
         FROM ubuntu:24.04
         RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates python3 python3-bcrypt && rm -rf /var/lib/apt/lists/*
-        RUN echo H4sIAAAAAAAA/+1X3W/bNhDvs/8Kgi+V0kiy3aTu0gWYkaZIgaIxmn4NRWHQ0tniIpMaSfmjhf/3HUVJtpNm68PSDpjuwZZ4x+PvjvelM5Yk6ynP4MH9URfpydFR+Y90879/1G141frg+PjoAeneI6aGCm2YwiN/xFn/QfLkUoDyydcOQZowzeMxK0xaLVgqJcjF8Opi/H746t15ydiUvymwBHlb2TMWpxCcSWGUzAjNFV8wA4dEyEAbqYA2km9gCkqBCkYy4/HaSqhqqZH5GLxQbA7BZW64FJo8P3/9+w7THgPCBG/X+VZGSC34dFqB3HRGw9fnr8YXl1dvK5gpE0kGJFKIfb0DvbJlGMegdW1CMMwyuQwuFZ9xQejBFr8CnUuREFrqoaTf7e46xh3itPN5LpVxftyDwOISc3SwA0PBApSGca7kak0KwVdRpAoRLQqpZMDyPEqNyUMt4+udXVsDxkVOgiHeoFT8C7P67xI6k/KaQ8Pd3AX/LlQ5E5DdF5p97sfgfWn+O403tPXjtwRfSLVkKoEkGClpJLH49DeNtNERp8yEt0Lk1oXtmz/DkF6y9Unv6eDpL7ci6G9Mvtvc7zL1+8y0Zmlu4DvMqkK+zqMriAvFzbpOSaoxDCZy9YwkMGVFZgKtYvJQSAEPnxFt1hm4lUJoNoWAi4yXLD6flYyEGXbyjEylmgcu1pvdWGkgwNOqBZdXSkpDDki0YCrK+KSKeWtMyf4tlXMgOcPqFJGIiwRWYWrm2W7IOpntndjWNkZXLiqTN9V9uuTFzoPe+tk1+GcSF9yE+fpez/iH/v+43xvc7P/9J8dt//8RRCl9iSHAWca/ABHYbROykFkxB02WHItYYTDjtOZiRmIFCdYJlNUES45JoS6FRCqCTQrrSogKO1Wh4TkOl5hqul74Q2MxrKuQ7kyVnJfpjLleF6cRvtYiGvBE0+wuVIaCoYI/C9CmXp3Eap2bTseCXEqVkFNUHYJYcCVFmMvco5cfXp+/GY+GV1cfLt88pz5yY5mA53f4FOcFQ3pPyK+nJAPh1Vp8uzDon7hqwbgGcrXWBubnK248epZKiUtMVMNRc/gEzBJAWI1Yj1ADmawN6JD6HURVzJm+9rqyOxj4nVRqY6sTArZGezTSYAz6WUeWRRt0tWAIK66N9nyHyt7ODZ+E+CpzNIOW7eAkiljOQ57z6TqUakYPieFzwCs97R37hOmqDmo4aeolzxFPc3Hhy9HiaOievVo4tBOP97jvhwk4P4baKJ57vu/ajIPN85Dr8SyTE5Zt9d/25aiYYLch9iRSHUusPRyjjTqNjQeW2J5gbGCF+1xzoORRHSehkdcgximsPLTuEaFhyTTK47l71zqzqCTdej+M07lM8E6wQLlVtL9hWkvdcX4Hu5jrPTgIfsLLMhj66FEaxRkrEvc4UQhBlY94D4rhyFu+lKMS/ezcgIEQpxg3ntV2SHpY8tyvv2VbTI7dlfgxZH1an+3tHeM0+wQydCvKWi2xFFM+24krC9UCEgh1Gdos3EaXE74RW9XijrvtpjAp5rn2vtIq6+nJTqOlCBlwhWYyZpnFNsEOXS4wYV+NwlILCY4rKw4aGZ9ob9APH3fD/tHTsE8/H2512S8Qq71RWm0OygHshrZ9HOX+Ajv+RTnc2M2rwMWKXbV7mZ3p7XzlUJQpTD9vNjsAYjf+v+MlinIDJO4rwG2qE6wcIOkjGzGoYeP7+1fsHLl/yRj5eYYe3F6QzE10Vn+IY33aDbtKBJIZ7Mns3E2tEPfhfwyYU83oh/ZabH7DK/HR7dccCrgSGqZMp/myKYHN+gxwvMuM1+v725RHQ/HjTmAeXmJckbUsbHZgLBJmSO0cm39lSmHyRWVB1HwmbBBj7SndHuLx06zQ6elbVYD/vx7FWmqppZZaaqmlllpqqaWWWmqppZZaaqmlllpq6V+jvwDZYyWeACgAAA== | base64 -d | tar -xz -C /opt
+        RUN echo H4sIAAAAAAAA/+1X3W/bOAzfc/4KnV4Wr7Wdptm6dVfggqxDhw1r0XQfh64IFJuJdXUkQ5LzsSH/+1GynTjbereX7gac+ZDYIkX+SJEUPWBxvJrwFB7cH3WQnvR67h/p6/9u7/Cgei7Xjx4/7j0gnXvEtKFcG6bQ5M+w9QtSWy4EKI98aRGkMdM8GrHcJOWCJSdBzvrDs9H7/pt3p46xdr8JsBh5W9kBixLwB1IYJVNCM8XnzMA+EdLXRiqgG8lLmIBSoPwLmfJoZSVUubSR+ei/VGwG/nlmuBSavDh9+2eNac2AMP7VKtvKCKkFn0xKkOtWYkx2HIYX/benb0Zn58OrEm3CRJwCCRW6sKp5ULrUjyLQuvLE76epXPjnik+5IPTR1g0FOpMiJtTpoaTb6dTjUxgptPNZJpUpwrkDgUUOevioBkPBHJSGUabkckVywZdhqHIRznOppM+yLLSOBVpGt7VdWwdGeUb8Ph6kVPwzs/rvEhpIecthw13fBf8uVBkTkN4Xml3uR/+9c/+dxhPaxvF7gi+lWjAVQ+xfKGkksfj0d52sJUmUMBN8kynfnNtuFKaY4Au2Oj54evT02TeJ9A+e3+31D3n8Y97WvNPcwA94VxZAVVxDiHLFzaqqU6oxKcZy+ZzEMGF5anytIvJQSAEPnxNtVikUK7nQbAI+Fyl3LD6bOkbMDDt+TiZSzfwi8ze7sf2Aj9bKhaLKlJSGPCLhnKkw5eOyAqwzjv1HImdAMoYtKyQhFzEsg8TM0noCFzLbo7H33QgjOi9dXpfHWpRyr9PDoP3XjfknERfcBNnqXm38y/1/eHDY+/r+7z45bO7/n0GU0leYApyl/DMQgbdtTOYyzWegyYJj28oNFpfWXExJpCDGloCymmCTMQlUzY9IRfB2whYSoMJW2VMUVE9/aex7VafRrYmSM1eyWM9VA7rA10pkHKlVZlota3ghVUxOcFcAYs6VFEEmszY9//D29HJ00R8OP5xfvqAeciMZQ9tr8QnOAIYcPCG/n5AURLvS4tmFo+5xUeyMayDDlTYwO11y06aDREpcYqIceDbGx2AWAMJqxHaCGsh4ZUAH1GshqnzG9G27IztHR14rkdrY5oKArT9tGmowBmOnQ8vCHbGcMRwh6g5d06vL/unLV69dW6Y3AY4aoLaeKAgmeZrOmImStqJaza87/rObvU9Bos1UfQqiVOYx3SeFbu8uB4dgSN2SPcOVzHG0Q2iIEX1+fzEkFqjNA+uffUas1N3xASV7pQ0LrfI1gCXXRrc9F53Nqp2HRgaWBhm/nbj1u4CdWgU2wbjAYkxTd02SXGMKMgxAgsA2oMggARwy6n5UQJ3ZBd5VUNi1azVOlMxkjAeFnchr4e1T3Bl4Ftd4SgbzGCNIwyhleVw8jpW8BeUeZQaK4fzqXlww6E3hDR5jlGDCtK22fXKA/av49bZsa7dgdyR+2RAMXmW7vWOm0OwRSDFCKGu1RFJM+LSWUBaqBSQQ6iKwlUU3qVIIb06kgFgu1iJjNwVxPst0+wstS5ge1y5IipABV2gqI5ZabGO8Wd0CE/bVKOybEOO0seSgkXFND466wWEn6PaeBl16s7/VZT8nrPaN0nKz7+anr7Tt4nD7MRHUmRtK7OalXwwAdtXuZXYyt+NRgcLVLr1Zr2sAomKIf8cdCrcB4mKWLza5cama/+ieTRnUsPa83SMuArl7yJjEGSZsreJlZsJB9VWNjalWCK1SBOIp7MjUzqZSiPvwP4I23Y5s6K9L6g3P4aPbTzMUKHpnkDCdZItN79usTwHHstS0D7qeF8RQ9Ex0FL/UBJbiOeZV0RRcLhJmSBUcW/2uH+xhprpa13wqbBIzXbTMAM1P0lwnJ1cqB+//MkI11FBDDTXUUEMNNdRQQw011FBDDTXUUEMNNdTQL0d/A6W3mxsAKAAA | base64 -d | tar -xz -C /opt
         CMD ["python3","-B","/opt/init.py"]
     environment:
+      TRAEFIK_HOST: ${TRAEFIK_HOST:?Set the VPS hostname in Docker Manager}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?Set a new owner password in Docker Manager}
     cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
@@ -118,12 +119,16 @@ services:
       panel: {condition: service_started}
       actions: {condition: service_started}
     cap_add: [NET_BIND_SERVICE]
-    ports: ["80:80", "443:443"]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.vuoro-panel.rule=Host(`panel.${TRAEFIK_HOST}`) || Host(`chat.panel.${TRAEFIK_HOST}`) || Host(`site.panel.${TRAEFIK_HOST}`)"
+      - "traefik.http.routers.vuoro-panel.entrypoints=websecure"
+      - "traefik.http.routers.vuoro-panel.tls.certresolver=letsencrypt"
+      - "traefik.http.services.vuoro-panel.loadbalancer.server.port=80"
     networks:
       gateway: {ipv4_address: 172.30.248.2}
     volumes:
       - edge:/edge:ro
-      - tls:/data
       - actions:/run/vuoro-app:ro
       - panel:/panel:ro
       - site:/var/lib/vuoro-site:ro
@@ -189,5 +194,4 @@ volumes:
   actions: {}
   site: {}
   jit: {}
-  tls: {}
   out: {}
