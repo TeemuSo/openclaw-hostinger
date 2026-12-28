@@ -17,6 +17,7 @@ COPY --chmod=644 vuoro/accounts.py /opt/vuoro/accounts.py
 COPY --chmod=644 vuoro/bridge.py /opt/vuoro/bridge.py
 COPY --chmod=644 vuoro/broker.py /opt/vuoro/broker.py
 COPY --chmod=644 vuoro/connections.py /opt/vuoro/connections.py
+COPY --chmod=644 vuoro/models.py /opt/vuoro/models.py
 COPY --chmod=644 vuoro/readiness.cjs /opt/vuoro/readiness.cjs
 COPY --chmod=644 vuoro/workspace.cjs /opt/vuoro/workspace.cjs
 USER node

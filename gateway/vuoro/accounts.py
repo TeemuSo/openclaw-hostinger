@@ -34,7 +34,8 @@ def challenge(provider, output):
 
 
 class Accounts:
-    def __init__(self, offline=nullcontext):
+    def __init__(self, offline=nullcontext, select_model=None):
+        self.select_model = select_model
         self.offline = offline
         self.lock = threading.RLock()
         self.state = {"phase": "idle"}
@@ -48,13 +49,13 @@ class Accounts:
         if provider not in ("claude", "codex") or not re.fullmatch("[a-f0-9]{32}", key):
             return None
         with self.lock:
-            if action in ("start", "link") and not code:
+            if action in ("start", "link", "default") and not code:
                 if action == "link" and provider != "claude":
                     return None
                 if self.state["phase"] in ACTIVE:
                     return self.state.copy() if self.key == key else {"phase": "busy"}
                 self.key, self.provider = key, provider
-                self.state = {"phase": "linking" if action == "link" else "starting"}
+                self.state = {"phase": "linking" if action != "start" else "starting"}
                 threading.Thread(target=self.run, args=(key, provider, action), daemon=True).start()
             elif self.key != key or self.provider != provider:
                 return {"phase": "expired"}
@@ -83,15 +84,30 @@ class Accounts:
             except ProcessLookupError:
                 pass
 
+    def save_model(self, key, provider, replace=False):
+        with self.lock:
+            if key != self.key:
+                raise ValueError()
+            if self.select_model:
+                self.select_model(provider, replace=replace)
+
     def run(self, key, provider, action):
         phase = "failed"
         try:
+            if action == "default":
+                with self.offline():
+                    if provider == "claude":
+                        self.command(key, REGISTER, None, 120)
+                    self.save_model(key, provider, replace=True)
+                phase = "complete"
+                return
             if action == "start":
                 if provider == "claude":
                     self.command(key, CLAUDE, provider, 600)
                 else:
                     with self.offline():
                         self.command(key, CODEX, provider, 600)
+                        self.save_model(key, provider)
             if provider == "claude":
                 with self.lock:
                     if self.key != key:
@@ -100,6 +116,7 @@ class Accounts:
                 phase = "unlinked"
                 with self.offline():
                     self.command(key, REGISTER, None, 120)
+                    self.save_model(key, provider)
             phase = "complete"
         except TimeoutError:
             phase = "expired"

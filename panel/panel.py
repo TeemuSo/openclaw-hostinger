@@ -8,6 +8,9 @@ import adapter
 
 class Owner(server.Handler):
     def api(self):
+        if self.command == "GET" and self.path == "/api/status":
+            return self.send(200, dict(adapter.status(), model=adapter.probe(["model"]),
+                                       openclawUrl="https://chat." + server.HOST))
         if self.command != "POST" or self.path not in ("/api/account", "/api/telegram"):
             return super().api()
         size = self.headers.get_all("Content-Length", [])

@@ -10,6 +10,7 @@ import signal
 from contextlib import contextmanager
 import broker
 from accounts import Accounts
+from models import choose, model_info, CONFIG
 from connections import Telegram, enroll_owner
 
 operations = threading.Lock()
@@ -44,7 +45,7 @@ def offline():
 
 enroll_owner()
 telegram = Telegram(offline)
-accounts = Accounts(offline)
+accounts = Accounts(offline, choose)
 gateway = launch()
 
 
@@ -81,7 +82,11 @@ class Request(socketserver.StreamRequestHandler):
     def handle(self):
         try:
             self.request.settimeout(100)
-            if self.rfile.peek(16).startswith((b'["account",', b'["telegram",')):
+            if self.rfile.peek(16).startswith(b'["model"]'):
+                if self.rfile.readline(32).strip() != b'["model"]':
+                    return
+                response = model_info(json.loads(CONFIG.read_text()))
+            elif self.rfile.peek(16).startswith((b'["account",', b'["telegram",')):
                 line = self.rfile.readline(1025)
                 handler = telegram if line.startswith(b'["telegram",') else accounts
                 response = handler.request(json.loads(line)) if len(line) <= 1024 else None

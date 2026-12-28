@@ -271,6 +271,7 @@ const connections = document.body.dataset.connections === 'enabled';
 let flow = null;
 let flowTimer;
 let retryLink = false;
+let settingDefault = false;
 let tick = 0;
 const isClaude = () => flow?.provider === 'claude';
 const actionButton = provider => $('#' + provider + 'Start');
@@ -281,6 +282,9 @@ if (connections) {
 
 function renderAccounts(target, valid) {
   if (!connections) return;
+  const model = state?.model;
+  $('#primaryModel').textContent = model?.primary ? 'Chat model · ' + model.primary
+    : model ? 'No default chat model yet. Choose a signed-in account below.' : '';
   for (const name of ['claude', 'codex']) {
     const status = name === 'claude' ? state?.provider : state?.codex;
     const connected = status === 'ready';
@@ -288,7 +292,14 @@ function renderAccounts(target, valid) {
     label.textContent = connected ? 'Signed in' : status === 'login-required' ? 'Not connected' : 'Could not check account';
     label.classList.toggle('connected', connected);
     const btn = actionButton(name);
-    btn.disabled = !!flow || state?.gateway !== 'ready';
+    const selected = connected && model?.primary === model?.choices?.[name] && !!model?.primary;
+    btn.disabled = !!flow || state?.gateway !== 'ready' || selected || (connected && !!model?.override);
+    if (connected && model?.choices?.[name]) {
+      label.textContent = 'Signed in · ' + model.choices[name].split('/').pop();
+      btn.textContent = selected ? 'Default model' : model.override ? 'Agent override' : 'Use as default';
+      btn.classList.toggle('primary', !selected && !model.override);
+      continue;
+    }
     btn.classList.toggle('primary', !connected);
     btn.textContent = name === 'claude'
       ? retryLink || connected ? 'Link to OpenClaw' : 'Connect Claude'
@@ -335,7 +346,7 @@ async function advance(action, code = '') {
     $('#claudeEntry').hidden = $('#codexDevice').hidden = link.hidden = true;
     link.removeAttribute('href');
     $('#flowMessage').textContent = action === 'submit' ? 'Verifying your code…'
-      : action === 'cancel' ? 'Cancelling…' : claude ? 'Preparing secure sign-in…' : 'Pausing chat and preparing OpenAI sign-in…';
+      : action === 'cancel' ? 'Cancelling…' : settingDefault ? 'Saving default model…' : claude ? 'Preparing secure sign-in…' : 'Pausing chat and preparing OpenAI sign-in…';
   }
   try {
     const info = await request('account', { ...flow, action, code });
@@ -343,8 +354,8 @@ async function advance(action, code = '') {
     const message = $('#flowMessage');
     if (info.phase === 'complete') {
       if (claude) retryLink = false;
-      finishFlow(claude ? 'Claude Code is linked. Choose a Claude model in a new OpenClaw chat.'
-        : 'ChatGPT is linked. Choose a Codex model in a new OpenClaw chat.');
+      finishFlow(settingDefault ? 'Default model saved. Chat is restarting.' :
+        (claude ? 'Claude Code is linked.' : 'ChatGPT is linked.') + ' Open a new chat when OpenClaw is online.');
       check();
       return;
     }
@@ -378,7 +389,7 @@ async function advance(action, code = '') {
       link.href = info.url;
       link.hidden = false;
     } else if (info.phase === 'linking' || info.phase === 'verifying') {
-      message.textContent = info.phase === 'linking' ? 'Chat paused. Linking Claude Code to OpenClaw…' : 'Verifying your code…';
+      message.textContent = settingDefault ? 'Saving your default model and restarting chat…' : info.phase === 'linking' ? 'Chat paused. Linking Claude Code to OpenClaw…' : 'Verifying your code…';
       link.hidden = $('#claudeEntry').hidden = $('#codexDevice').hidden = true;
       link.removeAttribute('href');
       $('#claudeCode').value = '';
@@ -393,14 +404,16 @@ async function advance(action, code = '') {
 
 function begin(provider) {
   if (flow) return;
-  if (provider === 'codex' && state?.codex === 'ready') return check();
+  settingDefault = !!state?.model?.choices?.[provider] &&
+    (provider === 'claude' ? state.provider : state.codex) === 'ready';
+  if (!settingDefault && provider === 'codex' && state?.codex === 'ready') return check();
   const linkOnly = provider === 'claude' && (retryLink || state?.provider === 'ready');
   flow = { provider, key: crypto.randomUUID().replaceAll('-', '') };
   $('#accountNote').textContent = '';
   $('#flowTitle').textContent = provider === 'claude' ? 'Claude Code subscription' : 'ChatGPT subscription';
   $('#accountFlow').hidden = false;
   for (const p of ['claude','codex']) actionButton(p).disabled = true;
-  advance(linkOnly ? 'link' : 'start');
+  advance(settingDefault ? 'default' : linkOnly ? 'link' : 'start');
 }
 $('#claudeStart').onclick = () => begin('claude');
 $('#codexStart').onclick = () => begin('codex');
