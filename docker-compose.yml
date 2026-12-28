@@ -19,8 +19,8 @@ services:
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
-        curl -fsSL --retry 4 https://raw.githubusercontent.com/TeemuSo/openclaw-hostinger/6c0303d4fe1cbccd40d6d7c147507217b49e54ef/install-runtime -o /tmp/install
-        echo "8c0ee642cd327d86999178a2bee7d1f7b597af0f3783a6d719023bcc05581556  /tmp/install" | sha256sum -c -
+        curl -fsSL --retry 4 https://raw.githubusercontent.com/TeemuSo/openclaw-hostinger/9982f27b3a5636408569de7264860301cd5dc284/install-runtime -o /tmp/install
+        echo "08b9ef84819145b65044ec7fe26df6818206b8d36a2682159a686805ef77eb2a  /tmp/install" | sha256sum -c -
         exec bash /tmp/install
     volumes:
       - code-setup:/payload/setup
