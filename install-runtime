@@ -31,3 +31,13 @@ chmod 755 /payload/worker/jq /payload/panel/gh
 if ! echo "8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa  /payload/gateway/claude" | sha256sum --check --status 2>/dev/null; then
   /payload/gateway/prepare.sh
 fi
+# The disposable worker needs tmux for terminal integration tests. Extract only
+# the binary and library, never the setgid utmp helper or package scripts.
+fetch https://deb.debian.org/debian/pool/main/t/tmux/tmux_3.3a-3_amd64.deb tmux.deb 6bd1558face5e145d66d72c9557cbc7ff5ad66701e94dcd568e6daf081269018
+fetch https://deb.debian.org/debian/pool/main/libu/libutempter/libutempter0_1.2.1-3_amd64.deb utempter.deb e2bf3c7fb0ebd7d7966166d98320767adcd35a6d1eabc32220d8219c9efb1c0f
+dpkg-deb -x tmux.deb /tmp/tools
+dpkg-deb -x utempter.deb /tmp/tools
+install -m 755 /tmp/tools/usr/bin/tmux /payload/worker/tmux.bin
+install -m 644 /tmp/tools/usr/lib/x86_64-linux-gnu/libutempter.so.0 /payload/worker/libutempter.so.0
+printf '%s\n' '#!/bin/sh' 'LD_LIBRARY_PATH=/opt exec /opt/tmux.bin "$@"' >/payload/worker/tmux
+chmod 755 /payload/worker/tmux
