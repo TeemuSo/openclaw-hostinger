@@ -74,8 +74,30 @@ def enroll(cfg):
                 pending.write_text(str(int(result["runner"]["id"])))
                 profile = cfg.get("profiles", {}).get(str(repo["id"]), ["node"])
                 POLICY.write_text(" ".join(profile))
-                return result["encoded_jit_config"], dict(repo=cfg["repo"], run=int(run["id"]),
-                    number=int(run["run_number"]), attempt=int(run["run_attempt"]))
+                return result["encoded_jit_config"], dict(repo=cfg["repo"], runner=data["name"]), assignment(prefix, token, data["name"], run)
+
+
+def assignment(prefix, token, runner, candidate):
+    # GitHub can assign any matching job from the repository's queue.
+    def resolve(finished):
+        path = prefix + "/actions/runs"
+        runs = app.github(path + "?per_page=50&status=in_progress", token)["workflow_runs"]
+        if finished:
+            runs += app.github(path + "?per_page=25&status=completed", token)["workflow_runs"]
+        seen = set()
+        for run in [candidate, *runs]:
+            ident = int(run["id"])
+            if ident in seen or run["path"] != ".github/workflows/vuoro-ci.yml":
+                continue
+            seen.add(ident)
+            jobs = app.github(f"{path}/{ident}/jobs?per_page=100", token)["jobs"]
+            for job in jobs:
+                if job.get("runner_name") == runner:
+                    return dict(run=ident, number=int(run["run_number"]),
+                                attempt=int(job["run_attempt"]), job=int(job["id"]))
+            if len(seen) >= 8:
+                break
+    return resolve
 
 
 class JIT(socketserver.StreamRequestHandler):
@@ -84,10 +106,10 @@ class JIT(socketserver.StreamRequestHandler):
             POLICY.unlink(missing_ok=True)
             config = next_job()
             if config:
-                encoded, job = config
+                encoded, job, resolve = config
                 self.wfile.write(encoded.encode() + b"\n")
                 self.connection.settimeout(60)
-                memory_history.monitor(self.rfile, job)
+                memory_history.monitor(self.rfile, job, resolve)
         except Exception:
             print("Runner enrollment failed. Check GitHub App installation and permissions.", flush=True)
 
