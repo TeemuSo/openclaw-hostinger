@@ -473,14 +473,14 @@ function paintCI() {
     target.replaceChildren();
     const repo = ci.repos.find(r=>r.name.toLowerCase()===item.dataset.repository);
     if (!repo) {
-      if (item.dataset.public === 'true') return;
+      if (item.dataset.public === 'true') continue;
       const access = document.createElement('a');
       access.href = ci.manage;
       access.target = '_blank';
       access.rel = 'noopener noreferrer';
       access.textContent = ci.installed ? 'Grant CI access ↗' : 'Set up CI ↗';
       target.append(access);
-      return;
+      continue;
     }
     const toggle = document.createElement('button');
     toggle.type = 'button';
