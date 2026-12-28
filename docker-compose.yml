@@ -14,8 +14,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
-      RUNTIME_REVISION: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"
-      RUNTIME_SHA256: "53d0fc5fb2ca75d022de66fe7408d156c5b59b799cc8f63798d7d9ab62cfaf2e"
+      RUNTIME_REVISION: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"
+      RUNTIME_SHA256: "05d43aaa464c36f368a19b415c65b2b8a1a11784a4a9f419a9d3ad89bb832ff6"
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
@@ -30,7 +30,7 @@ services:
       - code-egress:/payload/egress
       - code-worker:/payload/worker
   setup:
-    labels: {ai.vuoro.runtime: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"}
+    labels: {ai.vuoro.runtime: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"}
     image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
     platform: linux/amd64
     command: ["python3","-B","/opt/init.py"]
@@ -52,7 +52,7 @@ services:
       - operator:/operator
       - panel:/panel
   gateway:
-    labels: {ai.vuoro.runtime: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"}
+    labels: {ai.vuoro.runtime: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"}
     <<: *locked
     image: ghcr.io/openclaw/openclaw@sha256:b7b3b1d31b11ac556fc10304c24690829fbb125223cac919fbd43a13bf421a65
     platform: linux/amd64
@@ -76,7 +76,7 @@ services:
       - claude:/home/node/.claude
       - broker:/broker
   panel:
-    labels: {ai.vuoro.runtime: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"}
+    labels: {ai.vuoro.runtime: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"}
     <<: *locked
     image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
     platform: linux/amd64
@@ -96,7 +96,7 @@ services:
       - panel:/panel
       - broker:/broker:ro
   actions:
-    labels: {ai.vuoro.runtime: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"}
+    labels: {ai.vuoro.runtime: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"}
     <<: *locked
     image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
     platform: linux/amd64
@@ -139,7 +139,7 @@ services:
       - panel:/panel:ro
       - site:/var/lib/vuoro-site:ro
   egress:
-    labels: {ai.vuoro.runtime: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"}
+    labels: {ai.vuoro.runtime: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"}
     <<: *locked
     image: python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
     platform: linux/amd64
@@ -151,7 +151,7 @@ services:
     mem_limit: 128m
     volumes: [code-egress:/opt:ro, out:/out, policy:/policy:ro]
   worker:
-    labels: {ai.vuoro.runtime: "31bd2792d3a9c3f7eb7e12b5bf1bb49f94be3722"}
+    labels: {ai.vuoro.runtime: "9ab299cb1a24cf0cc9c2c095b8142c1d576293fa"}
     <<: *locked
     image: node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f
     platform: linux/amd64
