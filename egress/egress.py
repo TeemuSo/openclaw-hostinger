@@ -6,7 +6,7 @@ from pathlib import Path
 import socket
 
 HOSTS = ("github.com", "githubusercontent.com", "githubassets.com", "actions.githubusercontent.com",
-         "blob.core.windows.net", "npmjs.org", "npmjs.com", "nodejs.org", "yarnpkg.com")
+         "blob.core.windows.net", "npmjs.org", "npmjs.com", "nodejs.org", "yarnpkg.com", "pypi.org", "pythonhosted.org")
 
 
 def target(line):

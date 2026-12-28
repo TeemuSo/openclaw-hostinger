@@ -57,6 +57,13 @@ function row(list, name, detail, action) {
     item.append(button);
     paint(item);
   }
+  if (connections) {
+    item.dataset.repository = name.toLowerCase();
+    item.dataset.public = String(detail.startsWith('Public'));
+    const slot = document.createElement('div');
+    slot.className = 'ciSlot';
+    item.append(slot);
+  }
   list.append(item);
 }
 
@@ -71,6 +78,11 @@ function workspace() {
   for (const folder of state?.repositories || []) {
     const name = folder.replace('--', '/');
     row(list, name, state.repositoryBranches?.[folder] || '', account && available ? 'refresh' : '');
+  }
+  if (connections) {
+    for (const item of $('#ciExtra').children)
+      item.hidden = !!state?.repositories?.includes(folderFor(item.dataset.repository));
+    paintCI();
   }
 }
 
@@ -188,6 +200,7 @@ async function load(page = 1) {
       const detail = [repo.private ? 'Private' : 'Public', repo.branch].filter(Boolean).join(' · ');
       row($('#options'), repo.name, detail, 'connect');
     }
+    paintCI();
     $('#listStatus').textContent = $('#options').children.length ? '' : 'No matching repositories.';
     $('#more').hidden = !data.hasMore;
     $('#more').onclick = () => load(page + 1);
@@ -433,19 +446,96 @@ $('#copyCodex').onclick = async () => {
   catch { $('#copyCodex').textContent = 'Select the code to copy'; }
 };
 
-async function checkActions() {
-  if (!connections) return;
-  const label = $('#actionsStatus');
-  const link = $('#automation a');
+let ci = null;
+let changingCI = false;
+const checks = {node:'npm ci, typecheck, tests and build where defined',check:'check.sh',python:'locked uv install, Ruff and pytest'};
+async function ciRequest(data) {
+  const res = await fetch('/actions/' + (data ? 'ci' : 'status'), {
+    method: data ? 'POST' : 'GET', cache:'no-store', mode:'same-origin', redirect:'error',
+    referrerPolicy:'same-origin', headers:{'X-Vuoro-Request':'1','Content-Type':'application/json'},
+    body:data ? JSON.stringify(data) : undefined
+  });
+  const info = await res.json().catch(()=>({}));
+  if (!res.ok || info.error) throw Error(info.error || 'Check GitHub App access and retry.');
+  return info;
+}
+function paintCI() {
+  if (!connections || !ci) return;
+  const enabled = ci.repos.filter(r=>r.enabled).length;
+  $('#actionsStatus').textContent = ci.installed
+    ? 'VPS builds · ' + enabled + ' enabled. One isolated build runs at a time.'
+    : 'Run CI on your VPS. Approve trusted private repositories once, then switch builds on individually.';
+  const link = $('#ciAccess');
+  link.textContent = ci.installed ? 'Manage GitHub access ↗' : 'Authorize runner ↗';
+  link.href = ci.manage;
+  for (const item of document.querySelectorAll('li[data-repository]')) {
+    const target = item.querySelector('.ciSlot');
+    target.replaceChildren();
+    const repo = ci.repos.find(r=>r.name.toLowerCase()===item.dataset.repository);
+    if (!repo) {
+      if (item.dataset.public === 'true') return;
+      const access = document.createElement('a');
+      access.href = ci.manage;
+      access.target = '_blank';
+      access.rel = 'noopener noreferrer';
+      access.textContent = ci.installed ? 'Grant CI access ↗' : 'Set up CI ↗';
+      target.append(access);
+      return;
+    }
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.setAttribute('role','switch');
+    toggle.setAttribute('aria-label','VPS CI for '+repo.name);
+    toggle.setAttribute('aria-checked', String(repo.enabled));
+    toggle.textContent = repo.enabled ? 'CI on' : 'CI off';
+    toggle.disabled = changingCI;
+    toggle.onclick = () => toggleCI(repo);
+    target.append(toggle);
+    if (repo.enabled) {
+      const runs = document.createElement('a');
+      runs.href = 'https://github.com/'+repo.name+'/actions/workflows/vuoro-ci.yml';
+      runs.textContent = 'Runs ↗';
+      runs.target = '_blank';
+      runs.rel = 'noopener noreferrer';
+      target.append(runs);
+    }
+  }
+}
+async function toggleCI(repo) {
+  if (changingCI) return;
+  changingCI = true;
+  const note = $('#ciNote');
+  note.textContent = 'Checking '+repo.name+'…';
+  paintCI();
   try {
-    const response = await fetch('/actions/status', {mode:'same-origin', cache:'no-store', redirect:'error'});
-    if (!response.ok) throw Error();
-    const {enabled, repo, installed} = await response.json();
-    label.textContent = enabled ? 'Workflow enabled for ' + repo + '.'
-      : installed ? 'GitHub App installed. Approve the workflow to enable builds.'
-      : 'Connect one trusted private repository. GitHub asks for separate approval to register a runner and add the workflow.';
-    link.textContent = enabled ? 'View builds →' : installed ? 'Finish setup →' : 'Set up GitHub Actions →';
-  } catch { label.textContent = 'Could not check the runner. Open setup to review it.'; }
+    let action = 'disable';
+    let question = 'Turn off CI for '+repo.name+'? This removes only the unchanged Vuoro workflow. A running build may finish.';
+    if (!repo.enabled) {
+      const review = await ciRequest({id:repo.id,action:'preview'});
+      action = 'enable-'+review.checks.join('-');
+      question = 'Enable VPS builds for '+review.name+'?\n\nAdd vuoro-ci.yml to '+review.branch+' and run on pushes. Existing workflows stay unchanged.\n\nChecks: '+review.checks.map(x=>checks[x]).join(', ')+'. Only enable repositories whose contributors you trust.';
+    }
+    if (!confirm(question)) { note.textContent = ''; return; }
+    note.textContent = 'Updating '+repo.name+'…';
+    const result = await ciRequest({id:repo.id,action});
+    repo.enabled = result.enabled;
+    note.textContent = (repo.enabled ? 'Enabled push builds for ' : 'Disabled builds for ')+repo.name+'.';
+  } catch (err) { note.textContent = err.message; }
+  finally { changingCI = false; paintCI(); }
+}
+async function checkActions() {
+  if (!connections || changingCI) return;
+  try {
+    const data = await ciRequest();
+    if (changingCI || !Array.isArray(data.repos)) return;
+    ci = data;
+    const extra = $('#ciExtra');
+    extra.replaceChildren();
+    for (const repo of ci.repos) {
+      if (!state?.repositories?.includes(folderFor(repo.name))) row(extra,repo.name,'CI access · Private','');
+    }
+    paintCI();
+  } catch { $('#actionsStatus').textContent = 'Could not check CI. Refresh to retry.'; }
 }
 function refresh() { github(); check(); checkActions(); syncJobs(); }
 $('#refresh').onclick = refresh;

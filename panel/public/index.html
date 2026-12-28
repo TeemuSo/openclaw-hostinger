@@ -86,7 +86,13 @@
     <section>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12v-4M9 7v5l2-1.6 2 1.6V7"/></svg>
       <div>
-        <h2>GitHub repositories</h2>
+        <h2 id="repositories">GitHub repositories</h2>
+        <div id="automation" hidden>
+          <p id="actionsStatus" role="status">Checking VPS builds…</p>
+          <a id="ciAccess" href="/actions/" target="_blank" rel="noopener noreferrer">Authorize runner ↗</a>
+          <p id="ciNote" role="status"></p>
+          <ul id="ciExtra" aria-label="Repositories with CI access"></ul>
+        </div>
         <p id="identity" role="status">Checking sign-in…</p>
         <p id="consent" hidden>GitHub CLI requests repository read and write access, organization membership and gists. Review permissions on GitHub.</p>
         <button id="login" class="primary" hidden>Sign in with GitHub</button>
@@ -111,13 +117,6 @@
         <p id="workspace">Checking workspace…</p>
         <ul id="repos" aria-label="Connected repositories"></ul>
         <p id="result" role="status"></p>
-      </div>
-    </section>
-    <section id="automation" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM10 8l6 4-6 4z"/></svg>
-      <div><h2>GitHub Actions</h2>
-        <p id="actionsStatus" role="status">Run builds for one trusted private repository. GitHub asks for separate approval to register a runner and add the workflow.</p>
-        <a href="/actions/">Set up GitHub Actions →</a>
       </div>
     </section>
   </main>

@@ -8,33 +8,55 @@ import threading
 import time
 import app
 import release
+import projects
 
 PENDING = Path("pending")
 LABELS = ["self-hosted", "linux", "x64", "vuoro-node"]
 
 
+cursor = 0
+
+
 def next_job():
-    if not app.CONFIG.exists():
+    global cursor
+    cfg = projects.config()
+    repos = list(cfg["projects"].items())
+    if not repos:
         return
-    cfg = json.loads(app.CONFIG.read_text())
-    if not cfg.get("enabled"):
-        return
+    # Limit polling traffic per pass and start after the last served repository.
+    for _ in range(min(6, len(repos))):
+        ident, name = repos[cursor % len(repos)]
+        cursor += 1
+        try:
+            result = enroll(dict(cfg, repo=name, repo_id=int(ident)))
+            if result:
+                return result
+        except Exception:
+            print("Runner enrollment failed for a project. Check app access.", flush=True)
+
+
+def enroll(cfg):
     token = app.issue(cfg)
     prefix = "/repos/" + cfg["repo"]
     repo = app.github(prefix, token)
     if repo["id"] != cfg["repo_id"] or repo["visibility"] != "private":
         return
-    if PENDING.exists():
-        ident = int(PENDING.read_text())
+    pending = PENDING.with_name("pending-" + str(cfg["repo_id"]))
+    if cfg.get("repo_id") and PENDING.exists() and cfg["repo_id"] == projects.config().get("repo_id"):
+        PENDING.replace(pending)
+    if pending.exists():
+        ident = int(pending.read_text())
         try:
             app.github(f"{prefix}/actions/runners/{ident}", token, method="DELETE")
         except app.urllib.error.HTTPError as exc:
             if exc.code != 404:
                 raise
-        PENDING.unlink()
+        pending.unlink()
     for status in ("queued", "in_progress"):
         runs = app.github(prefix + "/actions/runs?per_page=100&status=" + status, token)
         for run in runs["workflow_runs"]:
+            if run.get("event") not in ("push", "workflow_dispatch") or run.get("path") != ".github/workflows/vuoro-ci.yml":
+                continue
             if (run.get("head_repository") or {}).get("id") != repo["id"]:
                 continue
             jobs = app.github(prefix + f"/actions/runs/{int(run['id'])}/jobs?per_page=100", token)
@@ -42,10 +64,12 @@ def next_job():
                 labels = {x.lower() for x in job["labels"]}
                 if job["status"] != "queued" or "vuoro-node" not in labels or not labels.issubset(LABELS):
                     continue
+                if projects.config()["projects"].get(str(repo["id"])) != cfg["repo"]:
+                    return
                 data = dict(name="vuoro-"+secrets.token_hex(10), runner_group_id=1,
                             labels=LABELS, work_folder="_work")
                 result = app.github(prefix + "/actions/runners/generate-jitconfig", token, data)
-                PENDING.write_text(str(int(result["runner"]["id"])))
+                pending.write_text(str(int(result["runner"]["id"])))
                 return result["encoded_jit_config"]
 
 
@@ -60,20 +84,46 @@ class JIT(socketserver.StreamRequestHandler):
 
 
 class ActionsHandler(app.Handler):
-    def route(self):
-        if self.command != "GET" or self.path != "/actions/status":
-            return super().route()
-        if self.headers.get("Host") != Path("/settings/host").read_text().strip():
-            return self.page("Invalid host", 403)
-        config = json.loads(app.CONFIG.read_text()) if app.CONFIG.exists() else {}
-        body = json.dumps({"enabled": bool(config.get("enabled")), "repo": config.get("repo"),
-                           "installed": bool(config.get("installation"))}).encode()
-        self.send_response(200)
+    def reply(self, value, status=200):
+        body = json.dumps(value).encode()
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def route(self):
+        host = Path("/settings/host").read_text().strip()
+        if self.headers.get("Host") != host:
+            return self.page("Invalid host", 403)
+        path, _, query = self.path.partition("?")
+        cfg = projects.config()
+        if self.command == "GET":
+            if path == "/actions/installed":
+                projects.install(cfg, app.urllib.parse.parse_qs(query))
+                return self.redirect("/#repositories")
+            if path == "/actions/status":
+                installed = cfg.get("installation")
+                return self.reply({"installed":bool(installed), "repos":projects.inventory(cfg),
+                    "manage":f"https://github.com/settings/installations/{int(installed)}" if installed else "/actions/"})
+            if path in ("/actions/", "/actions/converted") and not cfg.get("installation"):
+                return super().route()
+            return self.redirect("/#repositories")
+        if (path != "/actions/ci" or self.headers.get_all("Origin") != ["https://" + host]
+                or self.headers.get_all("X-Vuoro-Request") != ["1"]
+                or self.headers.get_content_type() != "application/json" or "Transfer-Encoding" in self.headers):
+            return self.reply({"error":"Invalid request"},403)
+        sizes = self.headers.get_all("Content-Length", [])
+        if len(sizes)!=1 or not sizes[0].isdigit() or not 0<int(sizes[0])<=200:
+            return self.reply({"error":"Invalid request"},400)
+        data = json.loads(self.rfile.read(int(sizes[0])))
+        try:
+            self.reply(projects.change(cfg, data["id"], data["action"]))
+        except projects.Problem as exc:
+            self.reply({"error":str(exc)},422)
+        except Exception:
+            self.reply({"error":"GitHub could not apply this change. Check app access and branch rules."},422)
 
 
 def publish():
