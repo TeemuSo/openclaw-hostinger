@@ -146,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect("/actions/")
         if "pem" not in cfg:
             manifest = dict(name="Vuoro-" + state[:12], url=origin, public=False,
-                hook_attributes={"active": False}, default_permissions=PERMISSIONS,
+                hook_attributes={"url": origin+"/actions/webhook", "active": False}, default_permissions=PERMISSIONS,
                 redirect_url=origin+"/actions/converted", setup_url=origin+"/actions/installed")
             return self.page('<p>Create a private GitHub App under your personal account. Choose only the trusted private repositories you want to build. You can enable each one separately in Vuoro. The app can manage runners and add a workflow.</p>'
                 f'<form method="post" action="https://github.com/settings/apps/new?state={state}">'
