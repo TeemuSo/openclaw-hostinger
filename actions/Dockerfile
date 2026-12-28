@@ -3,6 +3,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 COPY --chmod=644 app.py /opt/app.py
 COPY --chmod=644 ci.yml /opt/ci.yml
 COPY --chmod=644 controller.py /opt/controller.py
+COPY --chmod=644 memory_history.py /opt/memory_history.py
+COPY --chmod=644 memory_stats.py /opt/memory_stats.py
 COPY --chmod=644 projects.py /opt/projects.py
 COPY --chmod=644 release.py /opt/release.py
 WORKDIR /app

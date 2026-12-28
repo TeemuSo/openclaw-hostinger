@@ -9,6 +9,7 @@ import time
 import app
 import release
 import projects
+import memory_history
 
 PENDING = Path("pending")
 LABELS = ["self-hosted", "linux", "x64", "vuoro-node"]
@@ -73,7 +74,8 @@ def enroll(cfg):
                 pending.write_text(str(int(result["runner"]["id"])))
                 profile = cfg.get("profiles", {}).get(str(repo["id"]), ["node"])
                 POLICY.write_text(" ".join(profile))
-                return result["encoded_jit_config"]
+                return result["encoded_jit_config"], dict(repo=cfg["repo"], run=int(run["id"]),
+                    number=int(run["run_number"]), attempt=int(run["run_attempt"]))
 
 
 class JIT(socketserver.StreamRequestHandler):
@@ -82,7 +84,10 @@ class JIT(socketserver.StreamRequestHandler):
             POLICY.unlink(missing_ok=True)
             config = next_job()
             if config:
-                self.wfile.write(config.encode() + b"\n")
+                encoded, job = config
+                self.wfile.write(encoded.encode() + b"\n")
+                self.connection.settimeout(60)
+                memory_history.monitor(self.rfile, job)
         except Exception:
             print("Runner enrollment failed. Check GitHub App installation and permissions.", flush=True)
 
@@ -104,6 +109,8 @@ class ActionsHandler(app.Handler):
         path, _, query = self.path.partition("?")
         cfg = projects.config()
         if self.command == "GET":
+            if path == "/actions/memory":
+                return self.page(memory_history.page())
             if path == "/actions/installed":
                 projects.install(cfg, app.urllib.parse.parse_qs(query))
                 return self.redirect("/#repositories")
