@@ -14,6 +14,7 @@ PENDING = Path("pending")
 LABELS = ["self-hosted", "linux", "x64", "vuoro-node"]
 
 
+POLICY = Path("/policy/checks")
 cursor = 0
 
 
@@ -70,12 +71,15 @@ def enroll(cfg):
                             labels=LABELS, work_folder="_work")
                 result = app.github(prefix + "/actions/runners/generate-jitconfig", token, data)
                 pending.write_text(str(int(result["runner"]["id"])))
+                profile = cfg.get("profiles", {}).get(str(repo["id"]), ["node"])
+                POLICY.write_text(" ".join(profile))
                 return result["encoded_jit_config"]
 
 
 class JIT(socketserver.StreamRequestHandler):
     def handle(self):
         try:
+            POLICY.unlink(missing_ok=True)
             config = next_job()
             if config:
                 self.wfile.write(config.encode() + b"\n")

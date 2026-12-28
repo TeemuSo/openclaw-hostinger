@@ -105,6 +105,7 @@ def change(cfg, ident, action):
         if current:
             app.github(prefix + PATH, token, {"message":"Disable Vuoro CI", "sha":current["sha"]}, "DELETE")
         cfg["projects"].pop(ident)
+        cfg.get("profiles", {}).pop(ident, None)
         if cfg.get("repo_id") == int(ident):
             cfg.update(enabled=False, publish=False)
         app.save(cfg)
@@ -130,6 +131,7 @@ def change(cfg, ident, action):
     if not current:
         app.github(prefix + PATH, token, {"message":"Enable Vuoro CI", "content":base64.b64encode(workflow).decode()}, "PUT")
     cfg["projects"][ident] = repo["name"]
+    cfg.setdefault("profiles", {})[ident] = profile
     app.save(cfg)
     return {"enabled":True}
 

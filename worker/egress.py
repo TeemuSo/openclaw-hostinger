@@ -6,7 +6,10 @@ from pathlib import Path
 import socket
 
 HOSTS = ("github.com", "githubusercontent.com", "githubassets.com", "actions.githubusercontent.com",
-         "blob.core.windows.net", "npmjs.org", "npmjs.com", "nodejs.org", "yarnpkg.com", "pypi.org", "pythonhosted.org")
+         "blob.core.windows.net")
+POLICY = Path("/policy/checks")
+PACKAGES = {"node": ("npmjs.org", "npmjs.com", "nodejs.org", "yarnpkg.com"),
+            "python": ("pypi.org", "files.pythonhosted.org")}
 
 
 def target(line):
@@ -14,7 +17,12 @@ def target(line):
     if not match:
         raise ValueError()
     name = match[1].decode().lower()
-    if not any(name == h or name.endswith("."+h) for h in HOSTS):
+    try:
+        profiles = POLICY.read_text().split()
+    except OSError:
+        profiles = []
+    packages = [domain for p in profiles for domain in PACKAGES.get(p, ())]
+    if not any(name == h or name.endswith("."+h) for h in (*HOSTS, *packages)):
         raise ValueError()
     return name
 
