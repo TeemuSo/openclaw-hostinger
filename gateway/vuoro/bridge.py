@@ -10,6 +10,7 @@ import signal
 from contextlib import contextmanager
 import broker
 from accounts import Accounts
+from ci_claude import CIClaude
 from models import choose, model_info, CONFIG
 from connections import Telegram, enroll_owner
 
@@ -46,6 +47,7 @@ def offline():
 enroll_owner()
 telegram = Telegram(offline)
 accounts = Accounts(offline, choose)
+ci_claude = CIClaude()
 gateway = launch()
 
 
@@ -54,6 +56,8 @@ def terminate(*_):
     with accounts.lock:
         accounts.key = None
         accounts.stop()
+    with ci_claude.lock:
+        ci_claude.clear()
     if gateway.poll() is None:
         shutdown()
     raise SystemExit()
@@ -86,6 +90,9 @@ class Request(socketserver.StreamRequestHandler):
                 if self.rfile.readline(32).strip() != b'["model"]':
                     return
                 response = model_info(json.loads(CONFIG.read_text()))
+            elif self.rfile.peek(16).startswith(b'["ci-account",'):
+                line = self.rfile.readline(1025)
+                response = ci_claude.request(json.loads(line)) if len(line) <= 1024 else None
             elif self.rfile.peek(16).startswith((b'["account",', b'["telegram",')):
                 line = self.rfile.readline(1025)
                 handler = telegram if line.startswith(b'["telegram",') else accounts

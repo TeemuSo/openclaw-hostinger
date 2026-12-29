@@ -1,5 +1,7 @@
 """Provide a single JIT configuration to the worker supervisor on a private socket."""
 import json
+import base64
+import hashlib
 import os
 from pathlib import Path
 import secrets
@@ -13,6 +15,28 @@ import memory_history
 
 PENDING = Path("pending")
 LABELS = ["self-hosted", "linux", "x64", "vuoro-node"]
+LEGACY = ".github/workflows/vuoro-ci.yml"
+FIXTURE = ".github/workflows/agent-automation-check.yml"
+# Exact audited no-inference workflow from Vuoro #69. A changed workflow must
+# be reviewed and its digest updated. Never enroll native/model/publisher jobs.
+FIXTURE_SHA256 = "07b05697abbee363ff37c3afe226018892d1094d5258f4995a068c9c43264648"
+FIXTURE_LABELS = ["self-hosted", "linux", "x64", "vuoro-fixture"]
+
+
+def audited_fixture(prefix, cfg, run):
+    if run.get("path") != FIXTURE or run.get("event") not in ("push","pull_request","workflow_dispatch"):
+        return False
+    sha=run.get("head_sha","")
+    if len(sha)!=40 or any(c not in "0123456789abcdef" for c in sha):
+        return False
+    try:
+        read_token=app.issue(cfg,publish=True)
+        file=app.github(prefix+"/contents/"+FIXTURE+"?ref="+sha,read_token)
+        return (file.get("type")=="file" and file.get("encoding")=="base64" and
+                hashlib.sha256(base64.b64decode(file["content"])).hexdigest()==FIXTURE_SHA256)
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return False
+
 
 
 POLICY = Path("/policy/checks")
@@ -57,22 +81,28 @@ def enroll(cfg):
     for status in ("queued", "in_progress"):
         runs = app.github(prefix + "/actions/runs?per_page=100&status=" + status, token)
         for run in runs["workflow_runs"]:
-            if run.get("event") not in ("push", "workflow_dispatch") or run.get("path") != ".github/workflows/vuoro-ci.yml":
-                continue
             if (run.get("head_repository") or {}).get("id") != repo["id"]:
+                continue
+            legacy=run.get("event") in ("push","workflow_dispatch") and run.get("path")==LEGACY
+            fixture=not legacy and audited_fixture(prefix,cfg,run)
+            if not legacy and not fixture:
                 continue
             jobs = app.github(prefix + f"/actions/runs/{int(run['id'])}/jobs?per_page=100", token)
             for job in jobs["jobs"]:
                 labels = {x.lower() for x in job["labels"]}
-                if job["status"] != "queued" or "vuoro-node" not in labels or not labels.issubset(LABELS):
+                allowed = FIXTURE_LABELS if fixture else LABELS
+                target = "vuoro-fixture" if fixture else "vuoro-node"
+                if job["status"] != "queued" or target not in labels or not labels.issubset(allowed):
+                    continue
+                if fixture and job.get("name")!="no-inference-fixture":
                     continue
                 if projects.config()["projects"].get(str(repo["id"])) != cfg["repo"]:
                     return
                 data = dict(name="vuoro-"+secrets.token_hex(10), runner_group_id=1,
-                            labels=LABELS, work_folder="_work")
+                            labels=allowed, work_folder="_work")
                 result = app.github(prefix + "/actions/runners/generate-jitconfig", token, data)
                 pending.write_text(str(int(result["runner"]["id"])))
-                profile = cfg.get("profiles", {}).get(str(repo["id"]), ["node"])
+                profile = [] if fixture else cfg.get("profiles", {}).get(str(repo["id"]), ["node"])
                 POLICY.write_text(" ".join(profile))
                 return result["encoded_jit_config"], dict(repo=cfg["repo"], runner=data["name"]), assignment(prefix, token, data["name"], run)
 
@@ -87,12 +117,12 @@ def assignment(prefix, token, runner, candidate):
         seen = set()
         for run in [candidate, *runs]:
             ident = int(run["id"])
-            if ident in seen or run["path"] != ".github/workflows/vuoro-ci.yml":
+            if ident in seen or run["path"] not in (LEGACY,FIXTURE):
                 continue
             seen.add(ident)
             jobs = app.github(f"{path}/{ident}/jobs?per_page=100", token)["jobs"]
             for job in jobs:
-                if job.get("runner_name") == runner:
+                if job.get("runner_name") == runner and (run["path"]==LEGACY or job.get("name")=="no-inference-fixture"):
                     return dict(run=ident, number=int(run["run_number"]),
                                 attempt=int(job["run_attempt"]), job=int(job["id"]))
             if len(seen) >= 8:

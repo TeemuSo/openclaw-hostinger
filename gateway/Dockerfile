@@ -16,6 +16,7 @@ COPY --chmod=755 gateway /opt/gateway
 COPY --chmod=644 vuoro/accounts.py /opt/vuoro/accounts.py
 COPY --chmod=644 vuoro/bridge.py /opt/vuoro/bridge.py
 COPY --chmod=644 vuoro/broker.py /opt/vuoro/broker.py
+COPY --chmod=644 vuoro/ci_claude.py /opt/vuoro/ci_claude.py
 COPY --chmod=644 vuoro/connections.py /opt/vuoro/connections.py
 COPY --chmod=644 vuoro/models.py /opt/vuoro/models.py
 COPY --chmod=644 vuoro/readiness.cjs /opt/vuoro/readiness.cjs

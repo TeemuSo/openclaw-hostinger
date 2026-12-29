@@ -147,3 +147,6 @@ li[data-repository] button { width:auto; }
   li[data-repository]:not([hidden]) { grid-template-columns:minmax(0,1fr) auto; gap:0 10px; }
   .ciSlot { grid-column:1 / -1; }
 }
+
+#agentStatus { white-space: pre-line; }
+#agentSetup select { max-width: 100%; font: inherit; margin: .5rem 0; }

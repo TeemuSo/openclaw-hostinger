@@ -93,6 +93,29 @@
           <a href="/actions/memory">Worker memory ↗</a>
           <p id="ciNote" role="status"></p>
           <ul id="ciExtra" aria-label="Repositories with CI access"></ul>
+          <div id="agentSetup" hidden>
+            <h3>Coding agent onboarding</h3>
+            <p>Pick a private repository with VPS CI enabled. Connect your existing GitHub account above, then authorize Claude for CI only if missing. The existing chat subscriptions are separate from CI runner credentials.</p>
+            <label for="agentRepo">Repository</label><select id="agentRepo"></select>
+            <p id="agentStatus" role="status">Choose a repository.</p>
+            <button id="agentRefresh">Check setup</button>
+            <button class="primary" id="agentClaude" hidden>Connect Claude for CI</button>
+            <div id="agentClaudeFlow" hidden>
+              <p id="agentClaudeMessage" role="status"></p>
+              <a class="primary" id="agentClaudeLink" hidden target="_blank" rel="noopener noreferrer">Continue to Claude ↗</a>
+              <div id="agentClaudeCodeRow" hidden>
+                <label for="agentClaudeCode">One-time authorization code</label>
+                <input id="agentClaudeCode" type="password" maxlength="641" autocomplete="off" spellcheck="false">
+                <button id="agentClaudeSubmit">Finish connecting</button>
+              </div>
+              <button id="agentClaudeCancel">Cancel</button>
+            </div>
+            <a id="agentRunners" target="_blank" rel="noopener noreferrer">Manage dedicated CI runners ↗</a>
+            <button class="primary" id="agentFixture" disabled>Test workflow (no AI)</button>
+            <button id="agentNative" hidden>Test subscriptions (uses allowance)</button>
+            <p id="agentRun" role="status"></p>
+            <a id="agentRunLink" hidden target="_blank" rel="noopener noreferrer">Open actual GitHub run ↗</a>
+          </div>
         </div>
         <p id="identity" role="status">Checking sign-in…</p>
         <p id="consent" hidden>GitHub CLI requests repository read and write access, organization membership and gists. Review permissions on GitHub.</p>
