@@ -459,8 +459,102 @@ async function ciRequest(data) {
   if (!res.ok || info.error) throw Error(info.error || 'Check GitHub App access and retry.');
   return info;
 }
+
+let agentInfo, agentTimer, agentFlow, agentBusy=false;
+const agentRepo=()=>$('#agentRepo').value;
+async function agentRequest(body) {
+  return request(body?'automation':'automation?repo='+encodeURIComponent(agentRepo()),body&&{repo:agentRepo(),...body});
+}
+function agentSelectRepos() {
+  const box=$('#agentSetup'), select=$('#agentRepo');
+  if (!box || !connections || !ci) return;
+  const items=ci.repos.filter(r=>r.enabled);
+  box.hidden=!items.length;
+  const old=select.value;
+  select.replaceChildren(...items.map(r=>{
+    const option=document.createElement('option'); option.value=r.name; option.textContent=r.name; return option;
+  }));
+  if(items.some(r=>r.name===old)) select.value=old;
+  if (!agentInfo || agentInfo.repository!==select.value) checkAgent();
+}
+function agentText(value) { return value==='online'?'online (login unverified)':value==='not-registered'?'not registered':value||'unknown'; }
+function paintAgent(info) {
+  agentInfo=info;
+  const r=info.runners;
+  $('#agentStatus').textContent=[
+    'GitHub: owner access confirmed.',
+    'Claude CI: '+(info.claudeSecret?'credential present (native test not yet verified)':'connect once'),
+    'Codex CI runner: '+agentText(r['vuoro-codex-auth'])+'. Chat login above is not CI authentication.',
+    'Isolated automation runner: '+agentText(r['vuoro-disposable']),
+    'Publisher: '+(info.publisherConfigured?'configuration present (grant unverified)':'not configured; existing shared runner App is not a publisher credential.'),
+    'Workflow: '+(info.workflows.fixture?'registered':'not registered on default branch')
+  ].join('\n');
+  $('#agentClaude').hidden=info.claudeSecret||!!agentFlow;
+  $('#agentRunners').href=info.links.runners;
+  $('#agentFixture').disabled=!info.workflows.fixture||agentBusy;
+  $('#agentNative').hidden=!info.workflows['native-canary']||!info.claudeSecret||r['vuoro-codex-auth']!=='online'||r['vuoro-disposable']!=='online';
+  const latest=info.runs['native-canary']||info.runs.fixture||info.runs.diagnostic;
+  if(latest){
+    $('#agentRun').textContent='Test: '+latest.status+(latest.conclusion?' · '+latest.conclusion:'')+'.';
+    $('#agentRunLink').href=latest.url; $('#agentRunLink').hidden=false;
+    if(['queued','pending','requested','waiting','in_progress','submitted-unconfirmed'].includes(latest.status)) {
+      clearTimeout(agentTimer); agentTimer=setTimeout(checkAgent,10000);
+    }
+  }
+}
+async function checkAgent(){
+  if(!agentRepo()||agentFlow||agentBusy)return;
+  try {const repo=agentRepo(),info=await agentRequest(); if(agentRepo()===repo)paintAgent(info);}
+  catch(e){$('#agentStatus').textContent=e.detail||'Connect GitHub above, then check setup.';}
+}
+function endAgentFlow(message){
+  agentFlow=null; $('#agentClaudeFlow').hidden=true; $('#agentClaudeCode').value='';
+  $('#agentClaudeLink').removeAttribute('href'); $('#agentRun').textContent=message;
+  $('#agentRepo').disabled=false; checkAgent();
+}
+async function agentClaude(action,code=''){
+  if(!agentFlow)return;
+  try{
+    const info=await agentRequest({action:'claude',flow:action,key:agentFlow,code});
+    if(info.phase==='authorize'){
+      if(!/^https:\/\/claude\.ai\/oauth\/authorize\?[A-Za-z0-9_~.%=&+\/-]{16,4096}$/.test(info.url))throw Error();
+      const link=$('#agentClaudeLink');link.href=info.url;link.hidden=false;
+      $('#agentClaudeCodeRow').hidden=false;
+      $('#agentClaudeMessage').textContent='Authorize Claude Code CI with your subscription, then paste the one-time authorization code here.';
+    }else if(info.phase==='configured')return endAgentFlow('Claude CI credential saved securely in GitHub; native inference still unverified.');
+    else if(info.phase==='cancelled'||info.phase==='idle')return endAgentFlow('Sign-in cancelled.');
+    else if(info.phase==='starting'||info.phase==='verifying'){
+      $('#agentClaudeMessage').textContent=info.phase==='starting'?'Starting official Claude setup-token…':'Waiting for GitHub to confirm the CI credential…';
+      $('#agentClaudeLink').hidden=$('#agentClaudeCodeRow').hidden=true;
+    }else return endAgentFlow('Claude setup did not complete. Retry the official flow.');
+    clearTimeout(agentTimer); agentTimer=setTimeout(()=>agentClaude('poll'),1500);
+  }catch(e){endAgentFlow(e.detail||'Claude CI setup unavailable. Retry.');}
+}
+async function agentTest(mode){
+  if(agentBusy)return;
+  if(mode==='native-canary'&&!confirm('Run the real Claude/Codex subscription canary? This uses existing subscription allowance.'))return;
+  agentBusy=true;$('#agentFixture').disabled=true;
+  try{
+    const data=await agentRequest({action:'test',mode});
+    $('#agentRun').textContent='Test '+data.status+'. GitHub will report its actual conclusion.';
+    $('#agentRunLink').href=data.url;$('#agentRunLink').hidden=false;
+  }catch(e){$('#agentRun').textContent=e.detail||'Dispatch not confirmed. Inspect Actions before retrying.';}
+  finally{agentBusy=false;checkAgent();}
+}
+if(connections){
+  $('#agentRepo').onchange=()=>{agentInfo=null;clearTimeout(agentTimer);checkAgent();};
+  $('#agentRefresh').onclick=checkAgent;
+  $('#agentClaude').onclick=()=>{agentFlow=crypto.randomUUID().replaceAll('-','');$('#agentRepo').disabled=true;
+    $('#agentClaude').hidden=true;$('#agentClaudeFlow').hidden=false;agentClaude('start');};
+  $('#agentClaudeSubmit').onclick=()=>{clearTimeout(agentTimer);const code=$('#agentClaudeCode').value.trim();$('#agentClaudeCode').value='';agentClaude('submit',code);};
+  $('#agentClaudeCancel').onclick=()=>{clearTimeout(agentTimer);agentClaude('cancel');};
+  $('#agentFixture').onclick=()=>agentTest('fixture');
+  $('#agentNative').onclick=()=>agentTest('native-canary');
+}
+
 function paintCI() {
   if (!connections || !ci) return;
+  agentSelectRepos();
   const enabled = ci.repos.filter(r=>r.enabled).length;
   $('#actionsStatus').textContent = ci.installed
     ? 'VPS builds · ' + enabled + ' enabled. One isolated build runs at a time.'
